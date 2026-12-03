@@ -1,6 +1,6 @@
 /* AI 办公室 · 2D 动态版 —— 纯静态 canvas，无外部依赖
  * 角色：Ninja Adventure (CC0)  家具：Kenney Roguelike Indoors (CC0) + 2dPig Pixel Office (CC0)
- * 所有状态仅为示例，非真实任务数据 */
+ * 状态来自 status.json（每 30 分钟更新；公开页面只含通用描述） */
 (() => {
 'use strict';
 const T = 16;                       // 1 tile = 16 texels
@@ -36,7 +36,7 @@ async function loadData() {
     if (!r.ok) throw new Error(r.status);
     const j = await r.json(); j._source = 'status.json'; return j;
   } catch (e) {
-    const j = JSON.parse(document.getElementById('status-fallback').textContent); j._source = '内置示例（file:// 回退）'; return j;
+    const j = JSON.parse(document.getElementById('status-fallback').textContent); j._source = '离线占位（无法读取 status.json）'; return j;
   }
 }
 
@@ -641,16 +641,39 @@ class Agent {
   }
 }
 
+// ---------- banner / 自动刷新 ----------
+function setBanner(data) {
+  const bar = document.getElementById('noticebar'), el = document.getElementById('notice');
+  if (data.offline || !data.updated || data.updated === '–') { el.textContent = data.notice || '状态暂时无法获取 · 显示离线占位'; bar.classList.add('stale'); return; }
+  let txt = '状态每 30 分钟更新 · 最后更新 ' + data.updated;
+  const t = Date.parse(data.updated_at || '');
+  if (!isNaN(t) && Date.now() - t > 90 * 60 * 1000) { txt += '（已超过 90 分钟未更新）'; bar.classList.add('stale'); } else bar.classList.remove('stale');
+  el.textContent = txt;
+}
+function scheduleRefresh(data) {
+  if (location.protocol === 'file:') return;
+  const loaded = data.updated_at || '';
+  setInterval(async () => {
+    try {
+      const r = await fetch('status.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const j = await r.json();
+      if ((j.updated_at || '') !== loaded) location.reload(); else setBanner(j);
+    } catch (e) { /* 网络问题时保持当前画面 */ }
+  }, 5 * 60 * 1000);
+}
+
 // ======================================================================
 //  MAIN
 // ======================================================================
 async function main() {
   const data = await loadData();
-  const entries = (data.departments || []).map((e, i) => ({ id: e.id || 'd' + i, name: e.name || '?', dept: e.dept || '', status: e.status || '在做', note: e.note || '', sprite: e.sprite, zone: e.zone, office: e.office }));
+  const entries = (data.departments || []).map((e, i) => ({ id: e.id || 'd' + i, name: e.name || '?', dept: e.dept || '', status: e.status || '在做', note: e.note || '', updated: e.updated || '', sprite: e.sprite, zone: e.zone, office: e.office }));
   const boss = data.boss || { name: 'Elvin', dept: 'CEO', status: '在做', note: '' };
   document.getElementById('count').textContent = entries.length;
   document.getElementById('source').textContent = data._source;
-  document.getElementById('notice').textContent = data.notice || '所有状态仅为示例，非真实任务数据';
+  setBanner(data);
+  scheduleRefresh(data);
 
   const sprites = new Set([BOSS_SPRITE]); entries.forEach((e, i) => sprites.add(e.sprite || CHAR_POOL[i % CHAR_POOL.length]));
   await Promise.all([loadImg('ken', 'assets/kenney_indoor.png'), loadImg('pig', 'assets/pixeloffice_assets.png'), loadImg('shadow', 'assets/chars/Shadow.png'),
@@ -814,7 +837,7 @@ async function main() {
     return el;
   }
   const agentTags = agents.map(a => makeTag(a.e.id, a.e.name));
-  const pausedTags = pausedDesks.map(({ e }) => makeTag(e.id, e.name + ' · 暂停', 'paused'));
+  const pausedTags = pausedDesks.map(({ e }) => makeTag(e.id, e.name, 'paused'));
   const elvinTag = makeTag('elvin', 'Elvin（CEO）', 'boss');
 
   function placeTag(el, wx, wy, status, opts = {}) {
@@ -847,7 +870,7 @@ async function main() {
         label: waiting ? `${a.e.name} · 等待批准` : a.e.name
       });
     });
-    pausedDesks.forEach(({ e, d }, i) => placeTag(pausedTags[i], d.x * T + 16, d.chair.y * T + 4, e.status, { label: `${e.name} · 暂停` }));
+    pausedDesks.forEach(({ e, d }, i) => placeTag(pausedTags[i], d.x * T + 16, d.chair.y * T + 4, e.status, { label: e.name }));
     placeTag(elvinTag, elvin.x + CHAR / 2, elvin.y + 2, elvin.e.status, { label: 'Elvin（CEO）' });
     placeZones();
     clampOverlays();
@@ -989,14 +1012,14 @@ async function main() {
     const wy = (camY + (clientY - rect.top)) / zoom;
     let best = null, bd = 16;
     agents.forEach(a => { const p = a.drawPos(); const d = Math.hypot(p.x + CHAR / 2 - wx, p.y + CHAR / 2 - wy); if (d < bd) { bd = d; best = { e: a.e, act: a.activity }; } });
-    pausedDesks.forEach(({ e, d }) => { const dd = Math.hypot(d.x * T + 16 - wx, d.y * T + 10 - wy); if (dd < bd) { bd = dd; best = { e, act: '工位空置（暂停）' }; } });
+    pausedDesks.forEach(({ e, d }) => { const dd = Math.hypot(d.x * T + 16 - wx, d.y * T + 10 - wy); if (dd < bd) { bd = dd; best = { e, act: '工位空置（待命）' }; } });
     const dE = Math.hypot(elvin.x + CHAR / 2 - wx, elvin.y + CHAR / 2 - wy); if (dE < bd) best = { e: { ...elvin.e, name: 'Elvin', dept: 'CEO' }, act: '在老板办公室' };
     return best;
   }
   function showTip(h, x, y) {
     if (!h) { tip.hidden = true; hoverId = null; return; }
     hoverId = h.e.id; const s = statusOf(h.e.status);
-    tip.innerHTML = `<b>${esc(h.e.name)}</b><span class="d">${esc(h.e.dept)}</span><br><span class="chip" style="background:${s.color}">${esc(s.label)}</span> <span class="act">${esc(h.act || '')}</span>${h.e.note ? `<div class="n">${esc(h.e.note)}</div>` : ''}<div class="ph">示例状态 · 非真实数据</div>`;
+    tip.innerHTML = `<b>${esc(h.e.name)}</b><span class="d">${esc(h.e.dept)}</span><br><span class="chip" style="background:${s.color}">${esc(s.label)}</span> <span class="act">${esc(h.act || '')}</span>${h.e.note ? `<div class="n">${esc(h.e.note)}</div>` : ''}${h.e.updated ? `<div class="ph">最后活动 ${esc(h.e.updated)}</div>` : ''}`;
     tip.hidden = false; const pr = document.getElementById('stage').getBoundingClientRect();
     let L = x - pr.left + 14, Tp = y - pr.top + 14; if (L + 240 > pr.width) L = Math.max(4, x - pr.left - 250); if (Tp + 120 > pr.height) Tp = Math.max(4, y - pr.top - 80);
     tip.style.left = L + 'px'; tip.style.top = Tp + 'px';
