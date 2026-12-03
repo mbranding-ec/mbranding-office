@@ -5,7 +5,7 @@ body{padding:12px 16px 28px;max-width:min(1460px,100%);margin:0 auto}
 .title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 h1{font-size:22px;margin:0;color:#ffd98a;letter-spacing:.5px}
 .sub{font-size:14px;color:#d8c2a2}
-.legend{display:flex;gap:14px;list-style:none;margin:0;padding:0;font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:10px 14px;list-style:none;margin:0;padding:0;font-size:14px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid #fff}
 .notice{margin:8px 0 10px;padding:6px 12px;background:#2a3a2a;border:1px solid #5f8f5f;border-radius:8px;font-size:14px;color:#cfeccf;display:inline-block}
 .notice.stale{background:#4a2f1c;border-color:#a8743f;color:#ffe2b0}
@@ -23,6 +23,7 @@ h1{font-size:22px;margin:0;color:#ffd98a;letter-spacing:.5px}
 #roster{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .card{display:flex;align-items:center;gap:10px;background:#2c211a;border:1px solid #4c3826;border-radius:10px;padding:6px 10px}
 .card.rest{opacity:.92}
+.card.meet{border-color:#6d4ea3}
 .card b{font-size:14px}.card .d{font-size:12px;color:#cdb08c;margin-left:6px}
 .card .n{font-size:12px;color:#bfa889}
 .card>div{flex:1;min-width:0}
@@ -47,6 +48,7 @@ code{background:#3a2a1e;padding:1px 5px;border-radius:4px}
 .nametag .bd{width:20px;height:20px;border-radius:50%;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.3);flex:none}
 .nametag.waiting{background:#f2a93b;border-color:#fff;color:#2a1d14}
 .nametag.rest{background:#5e7a90;color:#f4f7fa;border-color:#d5e1ea}
+.nametag.meet{background:#8b6cc9;color:#f7f1ff;border-color:#efe6ff}
 .nametag.boss{background:#ffd66b;border-color:#a8741a;color:#3b2400}
 .nametag.hover{background:#fff3c4}
 .zonetag{position:absolute;left:0;top:0;font-size:13px;font-weight:700;background:rgba(40,28,22,.78);color:#fff6e6;padding:3px 9px;border-radius:7px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35);will-change:transform}
@@ -68,4 +70,10 @@ code{background:#3a2a1e;padding:1px 5px;border-radius:4px}
   #zoombar button{min-width:36px;height:36px;font-size:20px}
   #zoombar #zoomFit{font-size:12px;padding:0 8px;height:36px}
   #zoomPct{min-width:2.4em;font-size:12px}
+}
+
+.meet-banner{position:absolute;left:0;top:0;z-index:4;pointer-events:auto;border:1px solid #e6d8fb;background:rgba(72,42,110,.94);color:#f7f1ff;font-weight:700;font-size:13px;line-height:1.35;text-align:left;padding:5px 8px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.4);max-width:240px;white-space:normal;cursor:pointer;font-family:inherit}
+.meet-banner.compact{font-size:13px;padding:4px 8px;letter-spacing:.02em}
+@media (max-width:700px){
+  .meet-banner,.meet-banner.compact{font-size:13px;padding:4px 7px;max-width:132px}
 }
