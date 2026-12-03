@@ -6,7 +6,7 @@
 <title>AI 办公室 · 2D 动态版 v5</title>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
 <link rel="icon" href="favicon.ico">
-<link rel="stylesheet" href="css/office2d.css?v=t30m1">
+<link rel="stylesheet" href="css/office2d.css?v=t34s1">
 </head>
 <body>
 <header class="top">
@@ -17,7 +17,7 @@
     <li><i style="background:#9aa0a6"></i>暂停</li>
   </ul>
 </header>
-<p class="notice">⚠️ <span id="notice">所有状态仅为示例，非真实任务数据</span></p>
+<p class="notice" id="noticebar">🕒 <span id="notice">状态每 30 分钟更新 · 最后更新 –</span></p>
 <main id="stage">
   <div id="mapstage">
   <div id="mapwrap">
@@ -36,140 +36,141 @@
   <p class="hint">拖动地图平移，用 + / − / 适合窗口 调整大小（Ctrl + 滚轮也可缩放）。悬停或点按角色查看备注。<span class="mob">默认显示全图，可用双指或 + 放大后拖动查看，名字会保持清晰。</span></p>
 </main>
 <section class="panel">
-  <h2>部门状态一览 <small>（示例占位）</small></h2>
+  <h2>部门状态一览 <small>（每 30 分钟更新）</small></h2>
   <ul id="roster"></ul>
-  <p class="meta">数据来源：<span id="source">–</span> · 编辑 <code>status.json</code> 即可更新（离线打开时使用页面内置示例）。</p>
+  <p class="meta">数据来源：<span id="source">–</span> · 状态每 30 分钟自动同步；公开页面只显示简短的通用描述，不含客户、金额或内部资料。</p>
   <p class="credits">素材：Ninja Adventure 角色（Pixel-Boy &amp; AAA，CC0）· Kenney Roguelike Indoors（CC0）· 2dPig Pixel Office（CC0）。</p>
 </section>
-<!-- file:// 打开时的内置回退数据（与 status.json 保持一致；所有状态仅为示例） -->
+<!-- 无法读取 status.json 时的离线占位（不含任何真实状态，所有人显示为暂停） -->
 <script type="application/json" id="status-fallback">
 {
  "placeholder": true,
- "notice": "所有状态仅为示例，非真实任务数据",
- "updated": "示例数据",
+ "offline": true,
+ "notice": "状态暂时无法获取 · 显示离线占位",
+ "updated": "–",
  "boss": {
   "id": "elvin",
   "name": "Elvin",
   "dept": "CEO",
-  "status": "在做",
-  "note": "示例：老板办公室"
+  "status": "暂停",
+  "note": "状态暂不可用"
  },
  "departments": [
   {
    "id": "miya",
    "name": "Miya",
    "dept": "超级助理",
-   "status": "在做",
-   "note": "示例：整理今日待办（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "mobai",
    "name": "墨白",
    "dept": "短剧",
-   "status": "等待批准",
-   "note": "示例：分镜稿待批准（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "xiaoying",
    "name": "小影",
    "dept": "客户视频",
-   "status": "在做",
-   "note": "示例：客户短片（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "xiaoxin",
    "name": "小欣",
    "dept": "剪辑",
-   "status": "在做",
-   "note": "示例：粗剪（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "aju",
    "name": "阿剧",
    "dept": "剧本",
-   "status": "在做",
-   "note": "示例：剧本初稿（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "lingling",
    "name": "灵灵",
    "dept": "课程",
-   "status": "在做",
-   "note": "示例：课程大纲（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "nora",
    "name": "Nora",
    "dept": "社媒",
-   "status": "在做",
-   "note": "示例：排期草稿（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "ace",
    "name": "阿策",
    "dept": "营销",
-   "status": "等待批准",
-   "note": "示例：方案待批准（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "ale",
    "name": "阿乐",
    "dept": "音乐",
-   "status": "在做",
-   "note": "示例：配乐小样（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "ayan",
    "name": "阿研",
    "dept": "R&D",
-   "status": "在做",
-   "note": "示例：工具测试（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "ashe",
    "name": "阿设",
    "dept": "品牌设计",
-   "status": "在做",
-   "note": "示例：视觉草图（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "ake",
    "name": "阿客",
    "dept": "客户对接",
-   "status": "在做",
-   "note": "示例：客户跟进（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "sales",
    "name": "Sales",
    "dept": "销售",
-   "status": "在做",
-   "note": "示例：线索整理（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "c",
    "name": "C",
    "dept": "财务",
-   "status": "等待批准",
-   "note": "示例：报销单待批准（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "kefu",
    "name": "客服",
    "dept": "客服",
-   "status": "在做",
-   "note": "示例：回复咨询（占位）"
+   "status": "暂停",
+   "note": "状态暂不可用"
   },
   {
    "id": "ayin",
    "name": "阿印",
    "dept": "印刷",
    "status": "暂停",
-   "note": "暂停中"
+   "note": "状态暂不可用"
   }
  ]
 }
 </script>
-<script src="js/office2d.js?v=t30m1"></script>
+<script src="js/office2d.js?v=t34s1"></script>
 </body>
 </html>
