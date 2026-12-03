@@ -6,7 +6,7 @@
 <title>AI 办公室 · 2D 动态版 v5</title>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
 <link rel="icon" href="favicon.ico">
-<link rel="stylesheet" href="css/office2d.css">
+<link rel="stylesheet" href="css/office2d.css?v=t30m1">
 </head>
 <body>
 <header class="top">
@@ -19,6 +19,7 @@
 </header>
 <p class="notice">⚠️ <span id="notice">所有状态仅为示例，非真实任务数据</span></p>
 <main id="stage">
+  <div id="mapstage">
   <div id="mapwrap">
     <canvas id="office" aria-label="AI 办公室像素地图"></canvas>
     <div id="zones"></div>
@@ -30,8 +31,9 @@
     <button type="button" id="zoomIn" title="放大" aria-label="放大">+</button>
     <button type="button" id="zoomFit" title="适合窗口">适合窗口</button>
   </div>
+  </div>
   <div id="tip" hidden></div>
-  <p class="hint">拖动地图平移，用 + / − / 适合窗口 调整大小（Ctrl + 滚轮也可缩放）。悬停或点按角色查看备注。<span class="mob">默认已放大，可拖动查看全图，名字始终显示。</span></p>
+  <p class="hint">拖动地图平移，用 + / − / 适合窗口 调整大小（Ctrl + 滚轮也可缩放）。悬停或点按角色查看备注。<span class="mob">默认显示全图，可用双指或 + 放大后拖动查看，名字会保持清晰。</span></p>
 </main>
 <section class="panel">
   <h2>部门状态一览 <small>（示例占位）</small></h2>
@@ -168,6 +170,6 @@
  ]
 }
 </script>
-<script src="js/office2d.js"></script>
+<script src="js/office2d.js?v=t30m1"></script>
 </body>
 </html>
