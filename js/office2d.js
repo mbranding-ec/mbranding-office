@@ -699,16 +699,26 @@ async function main() {
   const scene = document.createElement('canvas'); scene.width = NW; scene.height = NH; const sc = scene.getContext('2d');
 
   const ZOOM_STEPS = [2, 3, 4, 5, 6];
+  const MIN_LABEL_PX = 11;
   let DPR = window.devicePixelRatio || 1;
   let zoom = 4, camX = 0, camY = 0, viewW = 0, viewH = 0;
   let hoverId = null;
 
   const isMobile = () => wrap.clientWidth < 700;
-  const defaultZoom = () => 3;
   function fitZoomVal() {
-    // 整层已是 16:9，适合窗口应对齐铺满，不再留 pad 黑边
+    // 整层 1024×576（16:9）。按容器宽高取较小值，保证全图可见（不再设 0.75 下限，避免窄屏裁切）。
     if (viewW < 8 || viewH < 8) return 1;
-    return Math.max(0.75, Math.min(viewW / NW, viewH / NH));
+    return Math.min(viewW / NW, viewH / NH);
+  }
+  function labelScale(cssPx) {
+    // 名字标签在屏幕坐标系：不随地图缩小。保证屏幕字号至少 MIN_LABEL_PX。
+    return Math.max(1, MIN_LABEL_PX / cssPx);
+  }
+  function fitToWindow() {
+    setZoom(fitZoomVal());
+    camX = (NW * zoom - viewW) / 2;
+    camY = (NH * zoom - viewH) / 2;
+    clampCam();
   }
   function clampCam() {
     const maxX = Math.max(0, NW * zoom - viewW);
@@ -777,7 +787,7 @@ async function main() {
   function placeZones() {
     signEls.forEach(({ sg, el }) => {
       const x = sg.x * zoom - camX, y = sg.y * zoom - camY;
-      const sc = zoom < 2.2 ? Math.max(0.6, zoom / 2.2) : 1;
+      const sc = labelScale(13);
       el.style.transform = `translate(${x}px, ${y}px) scale(${sc})`;
       el.style.transformOrigin = 'top left';
       el.style.visibility = (x > viewW + 20 || y > viewH + 10 || x < -200 || y < -30) ? 'hidden' : 'visible';
@@ -822,7 +832,8 @@ async function main() {
       if (leftEdge < 8) { ox = 0; oy = 0; origin = 'translate(-50%, calc(-100% - 6px))'; }
     }
     const x = wx * zoom - camX + ox, y = wy * zoom - camY + oy;
-    const tagScale = zoom < 2.2 ? Math.max(0.64, zoom / 2.2) : 1;
+    const cssPx = isMobile() ? 14 : 16;
+    const tagScale = labelScale(cssPx);
     el.style.transform = `translate(${x}px, ${y}px) ${origin} scale(${tagScale})`;
     el.style.visibility = (x < -80 || y < -40 || x > viewW + 80 || y > viewH + 40) ? 'hidden' : 'visible';
   }
@@ -839,21 +850,43 @@ async function main() {
     pausedDesks.forEach(({ e, d }, i) => placeTag(pausedTags[i], d.x * T + 16, d.chair.y * T + 4, e.status, { label: `${e.name} · 暂停` }));
     placeTag(elvinTag, elvin.x + CHAR / 2, elvin.y + 2, elvin.e.status, { label: 'Elvin（CEO）' });
     placeZones();
+    clampOverlays();
+  }
+  function clampOverlays() {
+    const wr = wrap.getBoundingClientRect();
+    const pad = 2;
+    const els = [...tagLayer.children, ...zoneLayer.children];
+    els.forEach(el => {
+      if (el.style.visibility === 'hidden') return;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      let dx = 0, dy = 0;
+      if (r.width >= wr.width - pad * 2) dx = wr.left + pad - r.left;
+      else {
+        if (r.left < wr.left + pad) dx = wr.left + pad - r.left;
+        if (r.right + dx > wr.right - pad) dx = wr.right - pad - r.right;
+      }
+      if (r.height >= wr.height - pad * 2) dy = wr.top + pad - r.top;
+      else {
+        if (r.top < wr.top + pad) dy = wr.top + pad - r.top;
+        if (r.bottom + dy > wr.bottom - pad) dy = wr.bottom - pad - r.bottom;
+      }
+      if (dx || dy) el.style.transform += ` translate(${dx}px, ${dy}px)`;
+    });
   }
 
-  // init camera
+  // init camera: 打开即适合窗口，整张地图落在容器内
   resizeCanvas();
-  zoom = defaultZoom();
-  setZoom(zoom);
-  defaultCam();
-  zoomPct.textContent = zoom + '×';
+  fitToWindow();
 
-  window.addEventListener('resize', () => {
-    const fx = (camX + viewW / 2) / zoom, fy = (camY + viewH / 2) / zoom;
-    resizeCanvas();
-    camX = fx * zoom - viewW / 2; camY = fy * zoom - viewH / 2;
-    clampCam();
-  });
+  let fitTimer = 0;
+  function scheduleFit() {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(() => { resizeCanvas(); fitToWindow(); }, 120);
+  }
+  window.addEventListener('resize', scheduleFit);
+  window.addEventListener('orientationchange', scheduleFit);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleFit);
 
   document.getElementById('zoomIn').addEventListener('click', () => {
     const next = ZOOM_STEPS.find(z => z > zoom + 0.05) || 6;
@@ -865,9 +898,7 @@ async function main() {
     setZoom(lower != null && lower >= fit - 0.01 ? lower : fit);
   });
   document.getElementById('zoomFit').addEventListener('click', () => {
-    setZoom(fitZoomVal());
-    camX = (NW * zoom - viewW) / 2; camY = (NH * zoom - viewH) / 2;
-    clampCam();
+    fitToWindow();
   });
 
   // ---------- pan (drag) + pinch / ctrl-wheel zoom ----------
