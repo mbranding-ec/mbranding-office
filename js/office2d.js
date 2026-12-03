@@ -1,6 +1,6 @@
 /* AI 办公室 · 2D 动态版 —— 纯静态 canvas，无外部依赖
  * 角色：Ninja Adventure (CC0)  家具：Kenney Roguelike Indoors (CC0) + 2dPig Pixel Office (CC0)
- * 状态来自 status.json（每 30 分钟更新；公开页面只含通用描述） */
+ * 状态来自 status.json（仅在 CEO 说「更新办公室」时手动更新；公开页面只含通用描述） */
 (() => {
 'use strict';
 const T = 16;                       // 1 tile = 16 texels
@@ -28,7 +28,7 @@ const ZONE_CN = { meet: '会议室', fun: '娱乐区', dining: '餐厅', tea: '�
 const MEET_TITLE = '会议：怎样让每个部门更独立、更出色地完成工作、成长成独当一面';
 const MEET_TITLE_SHORT = '会议：部门成长';
 const MEET_NOTE = '部门成长会议';
-const MEET_MIN = 5;   // 会议室围成一圈，至少这么多人
+const MEET_MIN = 5;   // 历史下限；现在除阿印外所有闲置人员都进会议室
 const STAY_AREAS = ['film', 'mkt', 'rd', 'design', 'client', 'miya', 'cfin'];   // 每个办公区至少 1 人留守
 const AREA_NAME = { boss: '老板办公室', miya: 'Miya 办公室', film: '影视内容部', mkt: '营销 · 社媒 · 销售', rd: '研发部 R&D', design: '设计 · 印刷 · 音乐', client: '客户 · 客服', cfin: '财务办公室' };
 const ROSTER_GROUPS = [
@@ -815,18 +815,17 @@ function enforceStay(entries) {
   });
 }
 function enforceBusyFloor(entries) {
-  // 阿印：部门暂缓设立，不参加展示会议
+  // 阿印：部门暂缓设立，不参加展示会议，也是唯一可保持休息中、在休息区走动的人。
+  // 其余闲置人员全部进会议室，不再四处走动。
   entries.forEach(e => {
-    if (isMeetingExcluded(e) && isMeeting(e.status)) { e.status = '休息中'; e.note = '部门暂缓设立'; }
+    if (isMeetingExcluded(e)) {
+      if (isMeeting(e.status)) e.status = '休息中';
+      e.note = '部门暂缓设立';
+    }
   });
-  const n = entries.length, need = Math.ceil(n / 2);
-  const have = entries.filter(e => isWorking(e.status) || isMeeting(e.status)).length;
-  const inMeet = entries.filter(e => isMeeting(e.status)).length;
-  const size = Math.max(MEET_MIN - inMeet, need - have, 0);
-  if (size <= 0) return;
   const idle = entries.filter(e => isResting(e.status) && !e.stay && !isMeetingExcluded(e))
     .sort((a, b) => (parseUpdated(b.updated) - parseUpdated(a.updated)) || String(a.id).localeCompare(String(b.id)));
-  idle.slice(0, size).forEach(e => { e.status = '开会中'; e.note = MEET_NOTE; });
+  idle.forEach(e => { e.status = '开会中'; e.note = MEET_NOTE; });
 }
 
 // ---------- banner / 自动刷新 ----------
