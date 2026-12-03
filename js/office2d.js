@@ -28,6 +28,14 @@ const ZONE_CN = { meet: '会议室', fun: '娱乐区', dining: '餐厅', tea: '�
 const MEET_TITLE = '会议：怎样让每个部门更独立、更出色地完成工作、成长成独当一面';
 const MEET_TITLE_SHORT = '会议：部门成长';
 const MEET_NOTE = '部门成长会议';
+const MEET_MIN = 5;   // 会议室围成一圈，至少这么多人
+const STAY_AREAS = ['film', 'mkt', 'rd', 'design', 'client', 'miya', 'cfin'];   // 每个办公区至少 1 人留守
+const AREA_NAME = { boss: '老板办公室', miya: 'Miya 办公室', film: '影视内容部', mkt: '营销 · 社媒 · 销售', rd: '研发部 R&D', design: '设计 · 印刷 · 音乐', client: '客户 · 客服', cfin: '财务办公室' };
+const ROSTER_GROUPS = [
+  { name: '管理区 · 老板办公室 + Miya 办公室', areas: ['boss', 'miya'] },
+  { name: '影视内容部', areas: ['film'] }, { name: '营销 · 社媒 · 销售', areas: ['mkt'] }, { name: '研发部 R&D', areas: ['rd'] },
+  { name: '设计 · 印刷 · 音乐', areas: ['design'] }, { name: '客户 · 客服', areas: ['client'] }, { name: '财务办公室', areas: ['cfin'] },
+];
 
 // ---------- deterministic noise ----------
 const hash = (x, y, s = 0) => { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -445,26 +453,65 @@ function furnish(M, entries) {
   // ----- 会议室 -----
   const Mt = rooms.meet;
   pig('whiteboard', (Mt.x0 + 3) * T, (Mt.y0 - 1) * T - 2, 0);
-  const tx = Mt.x0 + 3, ty = Mt.y0 + 1, tw = 6;
-  table(tx, ty, tw, 2);
-  for (let i = 0; i < tw; i++) { ken(0, 2, tx + i, ty - 1, (ty) * T - 4); ken(1, 2, tx + i, ty + 2, (ty + 3) * T - 2); }
-  ken(2, 2, tx + tw, ty, (ty + 1) * T); ken(3, 2, tx - 1, ty + 1, (ty + 2) * T);
-  // 座位：先下排（背对门口、面向桌子），再两侧，最后上排。人多了就站在桌子周围。
+  // 圆形座位：乐器道具在会议室正中，椅子围成一圈、均匀分布、都朝向中心
+  const mcx = (Mt.x0 + Mt.x1 + 1) / 2 * T, mcy = (Mt.y0 + Mt.y1 + 1) / 2 * T;   // 会议室几何中心（像素）
+  const nMeet = entries.filter(e => isMeeting(e.status)).length;
+  const nSeat = Math.max(3, nMeet || 6), ringR = nSeat <= 6 ? 40 : 46;   // ringR=人的半径；椅子在其外侧 8px
+  flats.push(c => {   // 圆形地毯
+    const rr = 60;
+    for (let yy = -rr; yy <= rr; yy++) {
+      const w = Math.floor(Math.sqrt(rr * rr - yy * yy));
+      const edge = (rr - Math.hypot(w, yy)) < 3.2;
+      c.fillStyle = (yy > rr - 4 || yy < -rr + 3 || edge) ? '#5c4380' : ((Math.abs(yy) % 6 < 1) ? '#8f73b8' : '#7e62a8');
+      c.fillRect(mcx - w, mcy + yy, 2 * w, 1);
+    }
+    c.fillStyle = '#9a80c2'; for (let a2 = 0; a2 < 360; a2 += 15) c.fillRect(Math.round(mcx + 52 * Math.cos(a2 * Math.PI / 180)), Math.round(mcy + 52 * Math.sin(a2 * Math.PI / 180)), 1, 1);
+  });
   const meetSeats = [];
-  for (let i = 0; i < tw; i++) meetSeats.push({ x: tx + i, y: ty + 2, face: 'up' });
-  meetSeats.push({ x: tx + tw, y: ty, face: 'left' });
-  meetSeats.push({ x: tx - 1, y: ty + 1, face: 'right' });
-  for (let i = 0; i < tw; i++) meetSeats.push({ x: tx + i, y: ty - 1, face: 'down' });
-  const taken = new Set(meetSeats.map(s => s.x + ',' + s.y));
-  for (const [x, y, face] of [[tx + tw, ty + 1, 'left'], [tx - 1, ty, 'right'], [tx + 2, ty + 3, 'up'], [tx + 3, ty + 3, 'up'], [tx + 2, ty - 2, 'down'], [tx + 3, ty - 2, 'down']]) {
-    if (x < Mt.x0 || x > Mt.x1 || y < Mt.y0 || y > Mt.y1) continue;
-    if (blocked[y][x] || taken.has(x + ',' + y)) continue;
-    meetSeats.push({ x, y, face, stand: true });
+  for (let i = 0; i < nSeat; i++) {
+    const th = -Math.PI / 2 + 2 * Math.PI * i / nSeat;
+    const sx = Math.round(mcx + ringR * Math.cos(th)), sy = Math.round(mcy + ringR * Math.sin(th));
+    const chx = Math.round(mcx + (ringR + 8) * Math.cos(th)), chy = Math.round(mcy + (ringR + 8) * Math.sin(th));
+    const dx = -Math.cos(th), dy = -Math.sin(th);
+    const face = Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left');
+    const sprite = { down: [0, 2], up: [1, 2], left: [3, 2], right: [2, 2] }[face];
+    P(chy - 4, ctx => blit(ctx, 'ken', kenRect(sprite[0], sprite[1]), chx - 8, chy - 8));
+    const seat = { x: Math.floor(sx / T), y: Math.floor(sy / T), px: sx, py: sy, chx, chy, face, below: true, tagDx: Math.round(24 * Math.cos(th)) };
+    block(seat.x, seat.y);
+    for (let bx = Math.floor((chx - 9) / T); bx <= Math.floor((chx + 8) / T); bx++) for (let by = Math.floor((chy - 9) / T); by <= Math.floor((chy + 8) / T); by++) block(bx, by);   // 椅子占到的格子都封住，路过的人不会踩过椅子
+    meetSeats.push(seat);
   }
   M.meetSeats = meetSeats;
-  M.meetTable = { x: tx, y: ty, w: tw, h: 2 };
+  M.meetCenter = { x: mcx, y: mcy };
+  // 乐器道具（像素画）：架子鼓 + 电子琴 + 吉他，几何中心 = 会议室中心
+  const PW = 40, PH = 26, ix0 = Math.round(mcx - PW / 2), iy0 = Math.round(mcy - PH / 2);
+  P(Math.round(mcy + PH / 2), ctx => {
+    const R_ = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(ix0 + x, iy0 + y, w, h); };
+    const disc = (cx, cy, r, col) => { for (let yy = -r; yy <= r; yy++) { const w = Math.floor(Math.sqrt(r * r - yy * yy + 0.5)); ctx.fillStyle = col; ctx.fillRect(ix0 + cx - w, iy0 + cy + yy, 2 * w + 1, 1); } };
+    R_(1, 22, 38, 3, 'rgba(0,0,0,0.22)');                       // 地面阴影
+    // 架子鼓（左）
+    R_(3, 5, 1, 9, '#8a8a92'); R_(15, 4, 1, 10, '#8a8a92');     // 镲片支架
+    R_(0, 4, 8, 2, '#f0c63c'); R_(0, 4, 8, 1, '#ffe27a');       // 镲
+    R_(12, 3, 8, 2, '#f0c63c'); R_(12, 3, 8, 1, '#ffe27a');
+    disc(5, 12, 3, '#3f6fb5'); disc(5, 12, 2, '#cfe0f5');        // 嗵鼓
+    disc(14, 12, 3, '#3f6fb5'); disc(14, 12, 2, '#cfe0f5');
+    disc(9, 18, 6, '#5a1f1c'); disc(9, 18, 5, '#c24a43'); disc(9, 18, 3, '#f3e9d2');   // 底鼓
+    R_(7, 8, 5, 2, '#e8e2d0'); R_(7, 8, 5, 1, '#fff');          // 军鼓
+    // 电子琴（右下）
+    R_(22, 16, 17, 6, '#23232e'); R_(23, 17, 15, 4, '#f5f2ea');
+    for (let k = 0; k < 7; k++) { R_(24 + k * 2, 17, 1, 4, '#cfc8b6'); if (k % 3 !== 2) R_(25 + k * 2, 17, 1, 2, '#23232e'); }
+    R_(24, 22, 1, 3, '#555'); R_(36, 22, 1, 3, '#555');
+    // 吉他（右上，斜靠）
+    disc(27, 9, 3, '#c9792f'); disc(27, 9, 1, '#4a2a12'); disc(29, 6, 2, '#c9792f');
+    for (let k = 0; k < 9; k++) R_(30 + k, 5 - Math.floor(k * 0.55), 1, 2, '#7a4a22');
+    R_(38, 0, 2, 2, '#4a2a12');
+    // 跳动的音符
+    const tt = Math.floor(performance.now() / 380) % 3;
+    [[20, 6], [33, 12]].forEach(([nx, ny], k) => { const yy = ny - ((tt + k) % 3); R_(nx, yy, 2, 2, '#fff7c2'); R_(nx + 2, yy - 4, 1, 5, '#fff7c2'); });
+  });
+  block(Math.floor((mcx - 20) / T), Math.floor((mcy - 1) / T), 4, 1);
   plant(Mt.x0, Mt.y0); plant(Mt.x1, Mt.y0); plant(Mt.x1, Mt.y1);
-  light(tx + 3, ty + 1, 80, 0.2);
+  light((mcx - 8) / T, (mcy - 8) / T, 90, 0.22);
 
   // ----- 茶水间 -----
   const Te = rooms.tea;
@@ -602,11 +649,12 @@ class Agent {
     const seats = this.M.meetSeats || [];
     const seat = seats[i] || seats[seats.length - 1];
     if (!seat) return;
+    this.seat = seat;
     this.tx = seat.x; this.ty = seat.y;
-    this.x = seat.x * T; this.y = seat.y * T;
+    this.x = seat.px - CHAR / 2; this.y = seat.py - 13;   // 人的中心落在椅子中心，略微上提像坐着
     this.dir = seat.face || 'up';
     this.state = 'meet'; this.path = null; this.timer = 1e9;
-    this.activity = MEET_NOTE; this.meetStand = !!seat.stand;
+    this.activity = MEET_NOTE;
   }
   seated() { return this.state === 'sit' && !this.path; }
   goTo(tx, ty, then) {
@@ -714,12 +762,7 @@ class Agent {
     let ox = 0, oy = 0;
     if (this.seated()) { ox = 6; oy = -8; }
     if (this.inMeeting()) {
-      const bob = Math.floor(performance.now() / 520 + this.idx) % 2 ? -1 : 0;
-      if (this.meetStand) { ox = 0; oy = bob; }
-      else if (this.dir === 'down') { ox = 0; oy = -3 + bob; }
-      else if (this.dir === 'left') { ox = -1; oy = -5 + bob; }
-      else if (this.dir === 'right') { ox = 1; oy = -5 + bob; }
-      else { ox = 0; oy = -6 + bob; } // up, facing the table
+      oy = Math.floor(performance.now() / 520 + this.idx) % 2 ? -1 : 0;   // 轻轻点头
     }
     if (this.state === 'wait' && !this.path) oy = Math.floor(performance.now() / 400 + this.idx) % 2 ? -1 : 0;
     return { x: this.x + ox, y: this.y + oy };
@@ -747,20 +790,43 @@ function parseUpdated(s) {
   return Date.UTC(2026, +m[1] - 1, +m[2], +m[3], +m[4]);
 }
 function isMeetingExcluded(e) { return e.id === 'ayin' || e.name === '阿印'; }
+function areaOf(e) {
+  const o = OFFICES.find(o => (e.office && e.office === o.key) || (!e.office && e.dept === o.dept));
+  if (o) return o.key;
+  const g = GROUPS.find(g => (e.zone && e.zone === g.key) || (!e.zone && g.depts.includes(e.dept)));
+  return g ? g.key : (e.area || null);
+}
+// 每个办公区至少 1 人「留守」：在本区工位，算工作中。status.json 已写好就沿用，没写才在这里补。
+function enforceStay(entries) {
+  STAY_AREAS.forEach(key => {
+    const mem = entries.filter(e => areaOf(e) === key);
+    if (!mem.length) return;
+    mem.forEach(e => { if (e.stay && isMeetingExcluded(e)) e.stay = false; });
+    let st = mem.filter(e => e.stay);
+    if (st.length > 1) st.slice(1).forEach(e => { e.stay = false; });
+    if (!st.length) {
+      const ok = mem.filter(e => !isMeetingExcluded(e));
+      if (!ok.length) { mem.forEach(e => { e.note = '部门暂缓设立'; }); return; }
+      ok.sort((a, b) => (isWorking(b.status) - isWorking(a.status)) || ((b.status !== '等待批准') - (a.status !== '等待批准')) ||
+        (parseUpdated(b.updated) - parseUpdated(a.updated)) || String(a.id).localeCompare(String(b.id)));
+      ok[0].stay = true; st = [ok[0]];
+    }
+    st.forEach(e => { if (!isWorking(e.status)) e.status = '工作中'; });
+  });
+}
 function enforceBusyFloor(entries) {
   // 阿印：部门暂缓设立，不参加展示会议
   entries.forEach(e => {
-    if (isMeetingExcluded(e) && isMeeting(e.status)) {
-      e.status = '休息中'; e.note = '部门暂缓设立';
-    }
+    if (isMeetingExcluded(e) && isMeeting(e.status)) { e.status = '休息中'; e.note = '部门暂缓设立'; }
   });
   const n = entries.length, need = Math.ceil(n / 2);
   const have = entries.filter(e => isWorking(e.status) || isMeeting(e.status)).length;
-  let deficit = need - have;
-  if (deficit <= 0) return;
-  const idle = entries.filter(e => isResting(e.status) && !isMeetingExcluded(e))
+  const inMeet = entries.filter(e => isMeeting(e.status)).length;
+  const size = Math.max(MEET_MIN - inMeet, need - have, 0);
+  if (size <= 0) return;
+  const idle = entries.filter(e => isResting(e.status) && !e.stay && !isMeetingExcluded(e))
     .sort((a, b) => (parseUpdated(b.updated) - parseUpdated(a.updated)) || String(a.id).localeCompare(String(b.id)));
-  idle.slice(0, deficit).forEach(e => { e.status = '开会中'; e.note = MEET_NOTE; });
+  idle.slice(0, size).forEach(e => { e.status = '开会中'; e.note = MEET_NOTE; });
 }
 
 // ---------- banner / 自动刷新 ----------
@@ -779,7 +845,8 @@ function scheduleRefresh(data) {
 // ======================================================================
 async function main() {
   const data = await loadData();
-  const entries = (data.departments || []).map((e, i) => ({ id: e.id || 'd' + i, name: e.name || '?', dept: e.dept || '', status: e.status || '在做', note: e.note || '', updated: e.updated || '', sprite: e.sprite, zone: e.zone, office: e.office }));
+  const entries = (data.departments || []).map((e, i) => ({ id: e.id || 'd' + i, name: e.name || '?', dept: e.dept || '', status: e.status || '在做', note: e.note || '', updated: e.updated || '', sprite: e.sprite, zone: e.zone, office: e.office, area: e.area, stay: !!e.stay }));
+  enforceStay(entries);
   enforceBusyFloor(entries);
   const boss = data.boss || { name: 'Elvin', dept: 'CEO', status: '在做', note: '' };
   document.getElementById('count').textContent = entries.length;
@@ -952,7 +1019,8 @@ async function main() {
     const maxW = compact ? Math.max(112, Math.min(128, roomW + 4)) : Math.max(180, Math.min(roomW - 6, viewW - 16));
     meetBanner.style.maxWidth = maxW + 'px';
     const x = r.x0 * T * zoom - camX + 6;
-    const y = r.y0 * T * zoom - camY + 4;
+    const bh = meetBanner.offsetHeight || 45;
+    const y = compact ? (r.y0 * T - 14) * zoom - camY : r.y0 * T * zoom - camY - bh + 6;   // 放大时贴在会议室上沿外侧，不盖住围坐的人
     meetBanner.style.transform = `translate(${x}px, ${y}px)`;
     meetBanner.style.visibility = (x > viewW + 20 || y > viewH + 20 || x < -180 || y < -60) ? 'hidden' : 'visible';
   }
@@ -994,7 +1062,8 @@ async function main() {
     const s = statusOf(status);
     const bd = el.querySelector('.bd');
     bd.style.background = s.color;
-    bd.textContent = s.glyph;
+    bd.textContent = opts.stay ? '守' : s.glyph;
+    el.classList.toggle('stay', !!opts.stay);
     if (opts.label != null) el.querySelector('.nm').textContent = opts.label;
     el.classList.toggle('waiting', !!opts.waiting);
     el.classList.toggle('rest', isResting(status));
@@ -1003,10 +1072,7 @@ async function main() {
     let ox = 0, oy = 0, origin = 'translate(-50%, calc(-100% - 6px))';
     if (isMeeting(status)) {
       if (zoom < 0.7) { el.style.visibility = 'hidden'; return; } // 全图缩小时标题横幅已说明会议，避免名字盖住标题
-      const i = opts.meetI || 0;
-      ox = ((i % 3) - 1) * 10;
-      oy = 10 + Math.floor(i / 3) * 15;
-      origin = 'translate(-50%, 0)';
+      if (opts.meetBelow) { oy = 2; ox = (opts.meetDx || 0) * zoom; origin = 'translate(-50%, 0)'; }   // 圈子下半的人：名字放脚下；上半放头顶
     }
     if (opts.waiting) {
       ox = -12; oy = 10 + (opts.waitI || 0) * 6; origin = 'translate(-100%, -30%)';
@@ -1025,8 +1091,9 @@ async function main() {
       const waiting = a.e.status === '等待批准' && a.state === 'wait' && !a.path;
       const waitI = (waiting && a.waitSpot) ? Math.max(0, a.M.waitSpots.indexOf(a.waitSpot)) : 0;
       const meetI = isMeeting(a.e.status) ? agents.filter(x => isMeeting(x.e.status)).indexOf(a) : 0;
-      placeTag(agentTags[i], p.x + CHAR / 2, p.y + 2, a.e.status, {
-        waiting, waitI, meetI,
+      const meetBelow = isMeeting(a.e.status) && a.seat && a.seat.below;
+      placeTag(agentTags[i], p.x + CHAR / 2, meetBelow ? p.y + CHAR : p.y + 2, a.e.status, {
+        waiting, waitI, meetI, meetBelow, meetDx: a.seat ? a.seat.tagDx : 0, stay: a.e.stay,
         label: waiting ? `${a.e.name} · 等待批准` : a.e.name
       });
     });
@@ -1182,6 +1249,8 @@ async function main() {
     if (isMeeting(h.e.status)) {
       act = '开会中 · ' + esc(h.e.note || MEET_NOTE);
       extra = `<div class="n">${esc(MEET_TITLE)}</div>` + (h.e.updated ? `<div class="ph">最后活动 ${esc(h.e.updated)}</div>` : '');
+    } else if (h.e.stay) {
+      act = `<span class="stay-pill">留守</span> ${esc(AREA_NAME[areaOf(h.e)] || '')}在岗`;
     } else if (isResting(h.e.status)) {
       act = `休息中 · 最近：${esc(h.e.note || '待命')}${h.e.updated ? ' · 最后活动 ' + esc(h.e.updated) : ''}`;
       extra = h.act ? `<div class="n">${esc(h.act)}</div>` : '';
@@ -1195,10 +1264,20 @@ async function main() {
   // ---------- roster ----------
   const roster = document.getElementById('roster');
   roster.innerHTML = '';
-  const mk = (e, sprite, i) => { const s = statusOf(e.status); const li = document.createElement('li'); li.className = 'card' + (isMeeting(e.status) ? ' meet' : isResting(e.status) ? ' rest' : '');
-    li.innerHTML = `<i class="av" style="background-image:url(assets/chars/${sprite}.png)"></i><div><b>${esc(e.name)}</b><span class="d">${esc(e.dept)}</span><div class="n">${esc(e.note)}</div></div><span class="chip" style="background:${s.color}">${esc(s.label)}</span>`; roster.appendChild(li); };
-  mk({ ...boss, name: 'Elvin', dept: 'CEO · 老板办公室', status: boss.status }, BOSS_SPRITE);
-  entries.forEach((e, i) => mk(e, e.sprite || CHAR_POOL[i % CHAR_POOL.length], i));
+  const mk = (e, sprite, i) => { const s = statusOf(e.status); const li = document.createElement('li'); li.className = 'card' + (isMeeting(e.status) ? ' meet' : isResting(e.status) ? ' rest' : '') + (e.stay ? ' stay' : '');
+    li.innerHTML = `<i class="av" style="background-image:url(assets/chars/${sprite}.png)"></i><div><b>${esc(e.name)}</b>${e.stay ? '<span class="stay-pill">留守</span>' : ''}<span class="d">${esc(e.dept)}</span><div class="n">${esc(e.note)}</div></div><span class="chip" style="background:${s.color}">${esc(s.label)}</span>`; roster.appendChild(li); };
+  const rosterItems = [{ e: { ...boss, name: 'Elvin', dept: 'CEO · 老板办公室', status: boss.status }, sprite: BOSS_SPRITE, area: 'boss' }]
+    .concat(entries.map((e, i) => ({ e, sprite: e.sprite || CHAR_POOL[i % CHAR_POOL.length], area: areaOf(e) })));
+  const used = new Set();
+  ROSTER_GROUPS.forEach(g => {
+    const mem = rosterItems.filter(it => g.areas.includes(it.area));
+    if (!mem.length) return;
+    mem.forEach(it => used.add(it));
+    const h = document.createElement('li'); h.className = 'grp'; h.textContent = g.name; roster.appendChild(h);
+    mem.forEach(it => mk(it.e, it.sprite));
+  });
+  const rest = rosterItems.filter(it => !used.has(it));
+  if (rest.length) { const h = document.createElement('li'); h.className = 'grp'; h.textContent = '其他'; roster.appendChild(h); rest.forEach(it => mk(it.e, it.sprite)); }
 
   // ---------- loop ----------
   let last = performance.now();
@@ -1226,6 +1305,10 @@ async function main() {
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
+  function areaRect(k) {
+    const o = OFFICES.find(o => o.key === k); if (o) return o;
+    const g = GROUPS.find(g => g.key === k); return g ? g.slot : null;
+  }
   window.__office = { M, agents, entries, get zoom() { return zoom; }, get cam() { return { camX, camY, viewW, viewH }; },
     focusRoom(key, z) {
       const r = M.rooms[key]; if (!r) return;
@@ -1238,7 +1321,8 @@ async function main() {
       return agents.map(a => {
         const tx = Math.round(a.x / T), ty = Math.round(a.y / T);
         const gx = (ty >= 0 && ty < M.H && tx >= 0 && tx < M.W) ? M.grid[ty][tx] : '#';
-        return { id: a.e.id, name: a.e.name, status: a.e.status, state: a.state, act: a.activity, zone: a.poi && a.poi.zone, x: a.x, y: a.y, tx: a.tx, ty: a.ty, tile: gx, wall: gx === '#', walking: !!a.path };
+        const cxp = a.x + CHAR / 2, cyp = a.y + CHAR / 2; const ar = areaOf(a.e); const rc = areaRect(ar); const dk = a.desk;
+        return { id: a.e.id, name: a.e.name, area: ar, stay: !!a.e.stay, atDesk: !!(dk && a.tx === dk.chair.x && a.ty === dk.chair.y && a.seated()), inArea: !!(rc && cxp / T >= rc.x0 && cxp / T < rc.x1 + 1 && cyp / T >= rc.y0 && cyp / T < rc.y1 + 1), cx: cxp, cy: cyp, status: a.e.status, state: a.state, act: a.activity, zone: a.poi && a.poi.zone, x: a.x, y: a.y, tx: a.tx, ty: a.ty, tile: gx, wall: gx === '#', walking: !!a.path };
       });
     }
   };
