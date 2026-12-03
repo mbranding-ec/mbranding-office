@@ -6,7 +6,7 @@
 <title>AI 办公室 · 2D 动态版 v5</title>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
 <link rel="icon" href="favicon.ico">
-<link rel="stylesheet" href="css/office2d.css?v=t34s1">
+<link rel="stylesheet" href="css/office2d.css?v=t34s2">
 </head>
 <body>
 <header class="top">
@@ -14,7 +14,7 @@
   <ul class="legend">
     <li><i style="background:#3fbf6f"></i>在做</li>
     <li><i style="background:#f2a93b"></i>等待批准</li>
-    <li><i style="background:#9aa0a6"></i>暂停</li>
+    <li><i style="background:#6b8aa0"></i>休息中</li>
   </ul>
 </header>
 <p class="notice" id="noticebar">🕒 <span id="notice">状态每 30 分钟更新 · 最后更新 –</span></p>
@@ -41,7 +41,7 @@
   <p class="meta">数据来源：<span id="source">–</span> · 状态每 30 分钟自动同步；公开页面只显示简短的通用描述，不含客户、金额或内部资料。</p>
   <p class="credits">素材：Ninja Adventure 角色（Pixel-Boy &amp; AAA，CC0）· Kenney Roguelike Indoors（CC0）· 2dPig Pixel Office（CC0）。</p>
 </section>
-<!-- 无法读取 status.json 时的离线占位（不含任何真实状态，所有人显示为暂停） -->
+<!-- 无法读取 status.json 时的离线占位（不含任何真实状态，所有人显示为休息中） -->
 <script type="application/json" id="status-fallback">
 {
  "placeholder": true,
@@ -52,7 +52,7 @@
   "id": "elvin",
   "name": "Elvin",
   "dept": "CEO",
-  "status": "暂停",
+  "status": "休息中",
   "note": "状态暂不可用"
  },
  "departments": [
@@ -60,117 +60,117 @@
    "id": "miya",
    "name": "Miya",
    "dept": "超级助理",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "mobai",
    "name": "墨白",
    "dept": "短剧",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "xiaoying",
    "name": "小影",
    "dept": "客户视频",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "xiaoxin",
    "name": "小欣",
    "dept": "剪辑",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "aju",
    "name": "阿剧",
    "dept": "剧本",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "lingling",
    "name": "灵灵",
    "dept": "课程",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "nora",
    "name": "Nora",
    "dept": "社媒",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "ace",
    "name": "阿策",
    "dept": "营销",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "ale",
    "name": "阿乐",
    "dept": "音乐",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "ayan",
    "name": "阿研",
    "dept": "R&D",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "ashe",
    "name": "阿设",
    "dept": "品牌设计",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "ake",
    "name": "阿客",
    "dept": "客户对接",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "sales",
    "name": "Sales",
    "dept": "销售",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "c",
    "name": "C",
    "dept": "财务",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "kefu",
    "name": "客服",
    "dept": "客服",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   },
   {
    "id": "ayin",
    "name": "阿印",
    "dept": "印刷",
-   "status": "暂停",
+   "status": "休息中",
    "note": "状态暂不可用"
   }
  ]
 }
 </script>
-<script src="js/office2d.js?v=t34s1"></script>
+<script src="js/office2d.js?v=t34s2"></script>
 </body>
 </html>

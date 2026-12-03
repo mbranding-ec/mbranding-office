@@ -1,8 +1,8 @@
 {
   "placeholder": false,
   "notice": "状态每 30 分钟更新",
-  "updated": "18:50",
-  "updated_at": "2026-12-03T18:50:00+08:00",
+  "updated": "19:05",
+  "updated_at": "2026-12-03T19:05:00+08:00",
   "refresh_minutes": 30,
   "boss": {
     "id": "elvin",
@@ -10,7 +10,7 @@
     "dept": "CEO",
     "status": "在做",
     "note": "审批中",
-    "updated": "12-03 18:45"
+    "updated": "12-03 18:58"
   },
   "departments": [
     {
@@ -19,7 +19,7 @@
       "dept": "超级助理",
       "status": "在做",
       "note": "统筹各部门任务",
-      "updated": "12-03 17:55"
+      "updated": "12-03 18:58"
     },
     {
       "id": "mobai",
@@ -33,7 +33,7 @@
       "id": "xiaoying",
       "name": "小影",
       "dept": "客户视频",
-      "status": "暂停",
+      "status": "休息中",
       "note": "客户短片字幕已交付",
       "updated": "12-03 12:48"
     },
@@ -41,7 +41,7 @@
       "id": "xiaoxin",
       "name": "小欣",
       "dept": "剪辑",
-      "status": "暂停",
+      "status": "休息中",
       "note": "宣传片成片已交付",
       "updated": "12-03 01:32"
     },
@@ -49,7 +49,7 @@
       "id": "aju",
       "name": "阿剧",
       "dept": "剧本",
-      "status": "暂停",
+      "status": "休息中",
       "note": "短片对白已交付",
       "updated": "12-02 11:30"
     },
@@ -59,13 +59,13 @@
       "dept": "课程",
       "status": "在做",
       "note": "办公室页面状态同步",
-      "updated": "12-03 18:48"
+      "updated": "12-03 19:05"
     },
     {
       "id": "nora",
       "name": "Nora",
       "dept": "社媒",
-      "status": "暂停",
+      "status": "休息中",
       "note": "视频已发布待复盘",
       "updated": "12-01 10:34"
     },
@@ -73,7 +73,7 @@
       "id": "ace",
       "name": "阿策",
       "dept": "营销",
-      "status": "暂停",
+      "status": "休息中",
       "note": "推广方案已交付",
       "updated": "11-28 13:12"
     },
@@ -81,7 +81,7 @@
       "id": "ale",
       "name": "阿乐",
       "dept": "音乐",
-      "status": "暂停",
+      "status": "休息中",
       "note": "歌曲版本已交付待选",
       "updated": "11-30 22:57"
     },
@@ -89,7 +89,7 @@
       "id": "ayan",
       "name": "阿研",
       "dept": "R&D",
-      "status": "暂停",
+      "status": "休息中",
       "note": "每日情报简报已发",
       "updated": "12-03 09:06"
     },
@@ -97,7 +97,7 @@
       "id": "ashe",
       "name": "阿设",
       "dept": "品牌设计",
-      "status": "暂停",
+      "status": "休息中",
       "note": "品牌资产盘点已交付",
       "updated": "12-01 13:38"
     },
@@ -105,7 +105,7 @@
       "id": "ake",
       "name": "阿客",
       "dept": "客户对接",
-      "status": "暂停",
+      "status": "休息中",
       "note": "客户状态表已交付",
       "updated": "12-01 13:37"
     },
@@ -113,7 +113,7 @@
       "id": "sales",
       "name": "Sales",
       "dept": "销售",
-      "status": "暂停",
+      "status": "休息中",
       "note": "销售看板已更新",
       "updated": "11-29 10:09"
     },
@@ -121,7 +121,7 @@
       "id": "c",
       "name": "C",
       "dept": "财务",
-      "status": "暂停",
+      "status": "休息中",
       "note": "账目已入账待补资料",
       "updated": "11-28 16:11"
     },
@@ -129,7 +129,7 @@
       "id": "kefu",
       "name": "客服",
       "dept": "客服",
-      "status": "暂停",
+      "status": "休息中",
       "note": "学员咨询待命中",
       "updated": "11-29 18:36"
     },
@@ -137,7 +137,7 @@
       "id": "ayin",
       "name": "阿印",
       "dept": "印刷",
-      "status": "暂停",
+      "status": "休息中",
       "note": "部门暂缓设立",
       "updated": "12-01 14:03"
     }
