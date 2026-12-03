@@ -1,8 +1,8 @@
 {
   "placeholder": false,
   "notice": "最后更新",
-  "updated": "19:28",
-  "updated_at": "2026-12-03T19:28:21+08:00",
+  "updated": "19:49",
+  "updated_at": "2026-12-03T19:49:43+08:00",
   "refresh_minutes": 0,
   "meeting_title": "会议：怎样让每个部门更独立、更出色地完成工作、成长成独当一面",
   "boss": {
@@ -11,6 +11,7 @@
     "dept": "CEO",
     "status": "在做",
     "note": "审批中",
+    "area": "boss",
     "updated": "12-03 18:58"
   },
   "departments": [
@@ -20,7 +21,9 @@
       "dept": "超级助理",
       "status": "在做",
       "note": "统筹各部门任务",
-      "updated": "12-03 18:58"
+      "area": "miya",
+      "updated": "12-03 18:58",
+      "stay": true
     },
     {
       "id": "mobai",
@@ -28,6 +31,7 @@
       "dept": "短剧",
       "status": "等待批准",
       "note": "角色图提示词待确认",
+      "area": "film",
       "updated": "12-03 13:16"
     },
     {
@@ -36,6 +40,7 @@
       "dept": "客户视频",
       "status": "开会中",
       "note": "部门成长会议",
+      "area": "film",
       "updated": "12-03 12:48"
     },
     {
@@ -44,6 +49,7 @@
       "dept": "剪辑",
       "status": "开会中",
       "note": "部门成长会议",
+      "area": "film",
       "updated": "12-03 01:32"
     },
     {
@@ -52,6 +58,7 @@
       "dept": "剧本",
       "status": "开会中",
       "note": "部门成长会议",
+      "area": "film",
       "updated": "12-02 11:30"
     },
     {
@@ -60,15 +67,19 @@
       "dept": "课程",
       "status": "在做",
       "note": "办公室页面状态同步",
-      "updated": "12-03 19:05"
+      "area": "film",
+      "updated": "12-03 19:05",
+      "stay": true
     },
     {
       "id": "nora",
       "name": "Nora",
       "dept": "社媒",
-      "status": "休息中",
+      "status": "在做",
       "note": "视频已发布待复盘",
-      "updated": "12-01 10:34"
+      "area": "mkt",
+      "updated": "12-01 10:34",
+      "stay": true
     },
     {
       "id": "ace",
@@ -76,39 +87,47 @@
       "dept": "营销",
       "status": "休息中",
       "note": "推广方案已交付",
+      "area": "mkt",
       "updated": "11-28 13:12"
     },
     {
       "id": "ale",
       "name": "阿乐",
       "dept": "音乐",
-      "status": "休息中",
-      "note": "歌曲版本已交付待选",
+      "status": "开会中",
+      "note": "部门成长会议",
+      "area": "design",
       "updated": "11-30 22:57"
     },
     {
       "id": "ayan",
       "name": "阿研",
       "dept": "R&D",
-      "status": "开会中",
-      "note": "部门成长会议",
-      "updated": "12-03 09:06"
+      "status": "在做",
+      "note": "每日情报简报已发",
+      "area": "rd",
+      "updated": "12-03 09:06",
+      "stay": true
     },
     {
       "id": "ashe",
       "name": "阿设",
       "dept": "品牌设计",
-      "status": "开会中",
-      "note": "部门成长会议",
-      "updated": "12-01 13:38"
+      "status": "在做",
+      "note": "品牌资产盘点已交付",
+      "area": "design",
+      "updated": "12-01 13:38",
+      "stay": true
     },
     {
       "id": "ake",
       "name": "阿客",
       "dept": "客户对接",
-      "status": "开会中",
-      "note": "部门成长会议",
-      "updated": "12-01 13:37"
+      "status": "在做",
+      "note": "客户状态表已交付",
+      "area": "client",
+      "updated": "12-01 13:37",
+      "stay": true
     },
     {
       "id": "sales",
@@ -116,22 +135,26 @@
       "dept": "销售",
       "status": "休息中",
       "note": "销售看板已更新",
+      "area": "mkt",
       "updated": "11-29 10:09"
     },
     {
       "id": "c",
       "name": "C",
       "dept": "财务",
-      "status": "休息中",
+      "status": "在做",
       "note": "账目已入账待补资料",
-      "updated": "11-28 16:11"
+      "area": "cfin",
+      "updated": "11-28 16:11",
+      "stay": true
     },
     {
       "id": "kefu",
       "name": "客服",
       "dept": "客服",
-      "status": "休息中",
-      "note": "学员咨询待命中",
+      "status": "开会中",
+      "note": "部门成长会议",
+      "area": "client",
       "updated": "11-29 18:36"
     },
     {
@@ -140,6 +163,7 @@
       "dept": "印刷",
       "status": "休息中",
       "note": "部门暂缓设立",
+      "area": "design",
       "updated": "12-01 14:03"
     }
   ]
