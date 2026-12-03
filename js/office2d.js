@@ -13,9 +13,13 @@ const BOSS_SPRITE = 'Noble';
 const STATUS = {
   '在做':     { color: '#3fbf6f', glyph: '⌨', label: '在做' },
   '等待批准': { color: '#f2a93b', glyph: '!', label: '等待批准' },
-  '暂停':     { color: '#9aa0a6', glyph: 'Ⅱ', label: '暂停' },
+  '休息中':   { color: '#6b8aa0', glyph: 'Ⅱ', label: '休息中' },
+  '暂停':     { color: '#6b8aa0', glyph: 'Ⅱ', label: '休息中' }, // 旧值兼容
 };
 const statusOf = s => STATUS[s] || { color: '#7aa7ff', glyph: '·', label: s || '未知' };
+const isResting = s => s === '休息中' || s === '暂停';
+const REST_ZONES = ['meet', 'fun', 'dining', 'tea', 'lounge'];
+const ZONE_CN = { meet: '会议室', fun: '娱乐区', dining: '餐厅', tea: '茶水间', lounge: '休息室' };
 
 // ---------- deterministic noise ----------
 const hash = (x, y, s = 0) => { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -286,7 +290,7 @@ function furnish(M, entries) {
   // ----- 工位区（按部门分区）-----
   const R = rooms.work;
   M.desks.forEach((d, i) => {
-    const e = entries[i]; const paused = e && e.status === '暂停';
+    const e = entries[i]; const paused = e && isResting(e.status);
     const x = d.x, y = d.y;
     // chair (back view) — drawn before seated character
     P((y + 2) * T - 3, ctx => { blit(ctx, 'ken', kenRect(1, 2), x * T + 8, (y + 1) * T - 1); if (paused) greyOut(ctx, x * T + 8, (y + 1) * T - 1, 16, 16); });
@@ -439,6 +443,12 @@ function furnish(M, entries) {
   ken(2, 2, tx + tw, ty, (ty + 1) * T); ken(3, 2, tx - 1, ty + 1, (ty + 2) * T);
   plant(Mt.x0, Mt.y0); plant(Mt.x1, Mt.y0); plant(Mt.x1, Mt.y1);
   light(tx + 3, ty + 1, 80, 0.2);
+  for (let i = 0; i < tw; i += 2) {
+    poi(tx + i, ty - 1, 'down', 'meet', '在会议室闲聊');
+    poi(tx + i, ty + 2, 'up', 'meet', '在会议室闲聊');
+  }
+  poi(tx + tw, ty, 'left', 'meet', '在会议室开会');
+  poi(tx - 1, ty + 1, 'right', 'meet', '在会议室开会');
 
   // ----- 茶水间 -----
   const Te = rooms.tea;
@@ -565,11 +575,11 @@ class Agent {
     this.sprite = entry.sprite || CHAR_POOL[idx % CHAR_POOL.length];
     this.tx = desk.chair.x; this.ty = desk.chair.y;
     this.x = this.tx * T; this.y = this.ty * T; this.dir = 'up'; this.dist = 0;
-    this.state = 'sit'; this.timer = rand(2, 14); this.path = null; this.activity = '在工位';
-    this.poi = null; this.waitSpot = null;
+    this.state = 'sit'; this.timer = 1e9; this.path = null; this.activity = '在工位工作';
+    this.poi = null; this.waitSpot = null; this.preferZone = null;
     const st = entry.status;
-    if (st === '等待批准') { this.timer = rand(0.3, 2.5); }
-    else if (Math.random() < 0.3) { this.timer = rand(0.2, 4); }
+    if (st === '等待批准') { this.timer = rand(0.3, 2.5); this.activity = '在工位'; }
+    else if (isResting(st)) { this.timer = 0.12 + (idx % 10) * 0.1; this.activity = '准备去休息'; }
   }
   seated() { return this.state === 'sit' && !this.path; }
   goTo(tx, ty, then) {
@@ -601,19 +611,67 @@ class Agent {
       } else if (this.state === 'wait' && this.timer <= 0) { this.dir = Math.random() < 0.75 ? 'left' : pick(['down', 'up']); this.timer = rand(1.5, 4); }
       return;
     }
-    if (this.state === 'sit' && this.timer <= 0) {
-      const free = this.M.pois.filter(p => !p.busy);
-      if (!free.length) { this.timer = rand(3, 6); return; }
-      const p = pick(free); p.busy = this; this.poi = p; this.activity = p.label + '（短暂休息）';
-      this.goTo(p.x, p.y, ok => { if (!ok) { p.busy = null; this.back(); return; } this.state = 'idle'; this.dir = p.face; this.timer = rand(3, 7); });
-    } else if (this.state === 'idle' && this.timer <= 0) {
-      this.back();
+    if (isResting(st)) {
+      if ((this.state === 'sit' || this.state === 'idle') && this.timer <= 0) this.goRest();
     }
+    // 在做：留在工位，不走开
   }
-  back() {
-    if (this.poi) { this.poi.busy = null; this.poi = null; }
-    this.activity = '回工位';
-    this.goTo(this.desk.chair.x, this.desk.chair.y, () => { this.state = 'sit'; this.dir = 'up'; this.activity = '在工位工作'; this.timer = rand(14, 32); });
+  occupiedTiles() {
+    const set = new Set();
+    (this.M.agents || []).forEach(a => {
+      if (a === this) return;
+      set.add(a.tx + ',' + a.ty);
+      if (a.path && a.path.length) { const [x, y] = a.path[a.path.length - 1]; set.add(x + ',' + y); }
+    });
+    return set;
+  }
+  pickRestPoi() {
+    const taken = this.occupiedTiles();
+    const last = this.poi && this.poi.zone;
+    const order = [];
+    if (this.preferZone) order.push(this.preferZone);
+    REST_ZONES.forEach(z => { if (!order.includes(z) && z !== last) order.push(z); });
+    if (last && !order.includes(last)) order.push(last);
+    const others = (this.M.agents || []).filter(a => a !== this && isResting(a.e.status));
+    const score = p => {
+      let d = 99;
+      others.forEach(a => { d = Math.min(d, Math.abs(a.tx - p.x) + Math.abs(a.ty - p.y)); });
+      return d;
+    };
+    for (const z of order) {
+      const free = this.M.pois.filter(p => p.zone === z && !p.busy && !taken.has(p.x + ',' + p.y));
+      if (free.length) {
+        free.sort((a, b) => score(b) - score(a) || (a.x - b.x) || (a.y - b.y));
+        return free[0];
+      }
+    }
+    for (const z of order) {
+      const r = this.M.rooms[z]; if (!r) continue;
+      const cells = [];
+      for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+        if (this.M.blocked[y][x] || taken.has(x + ',' + y)) continue;
+        cells.push({ x, y, face: pick(['up', 'down', 'left', 'right']), zone: z, label: '在' + ZONE_CN[z] + '走走', busy: null, ephemeral: true });
+      }
+      if (cells.length) { cells.sort((a, b) => score(b) - score(a)); return cells[Math.floor(cells.length * 0.3)]; }
+    }
+    return null;
+  }
+  goRest() {
+    if (this.poi && !this.poi.ephemeral) this.poi.busy = null;
+    const p = this.pickRestPoi();
+    if (!p) { this.timer = rand(2, 4); return; }
+    if (!p.ephemeral) p.busy = this;
+    this.poi = p;
+    this.preferZone = REST_ZONES[(REST_ZONES.indexOf(p.zone) + 1 + (this.idx % 2)) % REST_ZONES.length];
+    this.activity = '前往' + (ZONE_CN[p.zone] || p.zone);
+    this.goTo(p.x, p.y, ok => {
+      if (!ok) {
+        if (!p.ephemeral) p.busy = null;
+        this.poi = null; this.timer = 0.4; this.state = 'idle';
+        return;
+      }
+      this.state = 'idle'; this.dir = p.face || this.dir; this.activity = p.label; this.timer = rand(3.5, 8);
+    });
   }
   frame() {
     if (this.path) return Math.floor(this.dist / 5) % 4;
@@ -705,8 +763,10 @@ async function main() {
 
   // agents
   const agents = [];
-  const pausedDesks = [];
-  entries.forEach((e, i) => { if (e.status === '暂停') pausedDesks.push({ e, d: M.desks[i] }); else agents.push(new Agent(M, e, i, M.desks[i])); });
+  entries.forEach((e, i) => agents.push(new Agent(M, e, i, M.desks[i])));
+  M.agents = agents;
+  const resters = agents.filter(a => isResting(a.e.status));
+  resters.forEach((a, i) => { a.preferZone = REST_ZONES[i % REST_ZONES.length]; a.timer = 0.08 + (i % 10) * 0.1; });
   M.agentAtDesk = i => agents.some(a => a.idx === i && a.seated());
   const elvin = { e: { ...boss, name: boss.name || 'Elvin' }, x: M.bossSeat.x * T, y: M.bossSeat.y * T + 4, dir: 'down', t: 4,
     draw(ctx) { const im = IMG['ch_' + BOSS_SPRITE]; if (im) ctx.drawImage(im, DIRS[this.dir] * 16, 0, 16, 16, this.x, this.y, CHAR, CHAR); },
@@ -836,8 +896,7 @@ async function main() {
     tagLayer.appendChild(el);
     return el;
   }
-  const agentTags = agents.map(a => makeTag(a.e.id, a.e.name));
-  const pausedTags = pausedDesks.map(({ e }) => makeTag(e.id, e.name, 'paused'));
+  const agentTags = agents.map(a => makeTag(a.e.id, a.e.name, isResting(a.e.status) ? 'rest' : ''));
   const elvinTag = makeTag('elvin', 'Elvin（CEO）', 'boss');
 
   function placeTag(el, wx, wy, status, opts = {}) {
@@ -847,6 +906,7 @@ async function main() {
     bd.textContent = s.glyph;
     if (opts.label != null) el.querySelector('.nm').textContent = opts.label;
     el.classList.toggle('waiting', !!opts.waiting);
+    el.classList.toggle('rest', isResting(status));
     el.classList.toggle('hover', hoverId && hoverId === el.dataset.id);
     let ox = 0, oy = 0, origin = 'translate(-50%, calc(-100% - 6px))';
     if (opts.waiting) {
@@ -870,7 +930,6 @@ async function main() {
         label: waiting ? `${a.e.name} · 等待批准` : a.e.name
       });
     });
-    pausedDesks.forEach(({ e, d }, i) => placeTag(pausedTags[i], d.x * T + 16, d.chair.y * T + 4, e.status, { label: e.name }));
     placeTag(elvinTag, elvin.x + CHAR / 2, elvin.y + 2, elvin.e.status, { label: 'Elvin（CEO）' });
     placeZones();
     clampOverlays();
@@ -1012,14 +1071,19 @@ async function main() {
     const wy = (camY + (clientY - rect.top)) / zoom;
     let best = null, bd = 16;
     agents.forEach(a => { const p = a.drawPos(); const d = Math.hypot(p.x + CHAR / 2 - wx, p.y + CHAR / 2 - wy); if (d < bd) { bd = d; best = { e: a.e, act: a.activity }; } });
-    pausedDesks.forEach(({ e, d }) => { const dd = Math.hypot(d.x * T + 16 - wx, d.y * T + 10 - wy); if (dd < bd) { bd = dd; best = { e, act: '工位空置（待命）' }; } });
     const dE = Math.hypot(elvin.x + CHAR / 2 - wx, elvin.y + CHAR / 2 - wy); if (dE < bd) best = { e: { ...elvin.e, name: 'Elvin', dept: 'CEO' }, act: '在老板办公室' };
     return best;
   }
   function showTip(h, x, y) {
     if (!h) { tip.hidden = true; hoverId = null; return; }
     hoverId = h.e.id; const s = statusOf(h.e.status);
-    tip.innerHTML = `<b>${esc(h.e.name)}</b><span class="d">${esc(h.e.dept)}</span><br><span class="chip" style="background:${s.color}">${esc(s.label)}</span> <span class="act">${esc(h.act || '')}</span>${h.e.note ? `<div class="n">${esc(h.e.note)}</div>` : ''}${h.e.updated ? `<div class="ph">最后活动 ${esc(h.e.updated)}</div>` : ''}`;
+    const restLine = isResting(h.e.status)
+      ? `休息中 · 最近：${esc(h.e.note || '待命')}${h.e.updated ? ' · 最后活动 ' + esc(h.e.updated) : ''}`
+      : esc(h.act || '');
+    const extra = isResting(h.e.status)
+      ? (h.act ? `<div class="n">${esc(h.act)}</div>` : '')
+      : `${h.e.note ? `<div class="n">${esc(h.e.note)}</div>` : ''}${h.e.updated ? `<div class="ph">最后活动 ${esc(h.e.updated)}</div>` : ''}`;
+    tip.innerHTML = `<b>${esc(h.e.name)}</b><span class="d">${esc(h.e.dept)}</span><br><span class="chip" style="background:${s.color}">${esc(s.label)}</span> <span class="act">${restLine}</span>${extra}`;
     tip.hidden = false; const pr = document.getElementById('stage').getBoundingClientRect();
     let L = x - pr.left + 14, Tp = y - pr.top + 14; if (L + 240 > pr.width) L = Math.max(4, x - pr.left - 250); if (Tp + 120 > pr.height) Tp = Math.max(4, y - pr.top - 80);
     tip.style.left = L + 'px'; tip.style.top = Tp + 'px';
@@ -1028,7 +1092,7 @@ async function main() {
   // ---------- roster ----------
   const roster = document.getElementById('roster');
   roster.innerHTML = '';
-  const mk = (e, sprite, i) => { const s = statusOf(e.status); const li = document.createElement('li'); li.className = 'card' + (e.status === '暂停' ? ' paused' : '');
+  const mk = (e, sprite, i) => { const s = statusOf(e.status); const li = document.createElement('li'); li.className = 'card' + (isResting(e.status) ? ' rest' : '');
     li.innerHTML = `<i class="av" style="background-image:url(assets/chars/${sprite}.png)"></i><div><b>${esc(e.name)}</b><span class="d">${esc(e.dept)}</span><div class="n">${esc(e.note)}</div></div><span class="chip" style="background:${s.color}">${esc(s.label)}</span>`; roster.appendChild(li); };
   mk({ ...boss, name: 'Elvin', dept: 'CEO · 老板办公室', status: boss.status }, BOSS_SPRITE);
   entries.forEach((e, i) => mk(e, e.sprite || CHAR_POOL[i % CHAR_POOL.length], i));
@@ -1059,7 +1123,15 @@ async function main() {
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-  window.__office = { M, agents, entries, get zoom() { return zoom; }, get cam() { return { camX, camY, viewW, viewH }; } };
+  window.__office = { M, agents, entries, get zoom() { return zoom; }, get cam() { return { camX, camY, viewW, viewH }; },
+    snapshot() {
+      return agents.map(a => {
+        const tx = Math.round(a.x / T), ty = Math.round(a.y / T);
+        const gx = (ty >= 0 && ty < M.H && tx >= 0 && tx < M.W) ? M.grid[ty][tx] : '#';
+        return { id: a.e.id, name: a.e.name, status: a.e.status, state: a.state, act: a.activity, zone: a.poi && a.poi.zone, x: a.x, y: a.y, tx: a.tx, ty: a.ty, tile: gx, wall: gx === '#', walking: !!a.path };
+      });
+    }
+  };
 }
 
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
