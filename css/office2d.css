@@ -57,8 +57,10 @@ code{background:#3a2a1e;padding:1px 5px;border-radius:4px}
 .zonetag.boss{background:rgba(122,52,24,.9);color:#ffe39a}
 #zoombar{position:absolute;right:10px;top:10px;z-index:6;display:flex;align-items:center;gap:4px;background:rgba(255,236,200,.95);border-radius:20px;padding:4px 6px;box-shadow:0 2px 8px rgba(0,0,0,.4);color:#3b2400;font-weight:700;font-size:14px;max-width:calc(100% - 16px);box-sizing:border-box;flex-wrap:nowrap}
 #zoombar button{border:0;background:#3b2400;color:#ffe9b8;min-width:36px;height:36px;border-radius:50%;font-size:20px;font-weight:700;cursor:pointer;line-height:1;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#zoombar #zoomFit{width:auto;min-width:0;border-radius:18px;padding:0 10px;font-size:13px;white-space:nowrap}
+#zoombar #zoomFit,#zoombar #updateOffice{width:auto;min-width:0;border-radius:18px;padding:0 10px;font-size:13px;white-space:nowrap}
 #zoomPct{min-width:2.6em;text-align:center;flex:none}
+#update-toast{position:absolute;z-index:8;max-width:min(320px,calc(100% - 24px));background:rgba(42,29,20,.96);color:#fff6e6;border:1px solid #e8d2a8;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.45;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.45);cursor:pointer}
+#update-toast[hidden]{display:none}
 @media (max-width:700px){
   #stage{width:calc(100% + 20px);margin-left:-10px;max-width:none;overflow-x:hidden}
   #mapstage{width:100%}
@@ -68,8 +70,9 @@ code{background:#3a2a1e;padding:1px 5px;border-radius:4px}
   .nametag .bd{width:18px;height:18px;font-size:11px}
   #zoombar{top:auto;bottom:8px;right:8px;left:auto;font-size:12px;padding:3px 5px;gap:3px;border-radius:22px}
   #zoombar button{min-width:36px;height:36px;font-size:20px}
-  #zoombar #zoomFit{font-size:12px;padding:0 8px;height:36px}
+  #zoombar #zoomFit,#zoombar #updateOffice{font-size:12px;padding:0 8px;height:36px}
   #zoomPct{min-width:2.4em;font-size:12px}
+  #update-toast{font-size:12px;padding:7px 10px;max-width:calc(100% - 16px)}
 }
 
 .meet-banner{position:absolute;left:0;top:0;z-index:4;pointer-events:auto;border:1px solid #e6d8fb;background:rgba(72,42,110,.94);color:#f7f1ff;font-weight:700;font-size:13px;line-height:1.35;text-align:left;padding:5px 8px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.4);max-width:240px;white-space:normal;cursor:pointer;font-family:inherit}
@@ -85,3 +88,12 @@ code{background:#3a2a1e;padding:1px 5px;border-radius:4px}
 #roster .grp{grid-column:1/-1;font-size:12px;font-weight:700;color:#e0b16a;letter-spacing:.5px;margin:6px 0 0;padding:0 2px 3px;border-bottom:1px dashed #4c3826}
 #roster .grp:first-child{margin-top:0}
 .legend .stay-pill{margin:0 5px 0 0}
+
+/* v6: 窄屏缩小姓名/状态标签，避免盖住角色或互相重叠；桌面（>600px）保持 v5 尺寸 */
+@media (max-width:600px){
+  .nametag{font-size:9px;padding:1px 3px 1px 5px;gap:2px;border-width:1px;letter-spacing:0;box-shadow:0 1px 0 rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.2)}
+  .nametag .bd{width:11px;height:11px;font-size:7px;border-width:1px}
+  .zonetag{font-size:9px;padding:1px 5px;border-radius:5px}
+  .zonetag.dept{font-size:9px;padding:1px 5px 1px 4px;border-left-width:3px}
+  .meet-banner,.meet-banner.compact{font-size:10px;padding:3px 5px;max-width:120px;line-height:1.3}
+}
