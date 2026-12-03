@@ -1,9 +1,10 @@
 {
   "placeholder": false,
-  "notice": "状态每 30 分钟更新",
-  "updated": "19:05",
-  "updated_at": "2026-12-03T19:05:00+08:00",
-  "refresh_minutes": 30,
+  "notice": "最后更新",
+  "updated": "19:28",
+  "updated_at": "2026-12-03T19:28:21+08:00",
+  "refresh_minutes": 0,
+  "meeting_title": "会议：怎样让每个部门更独立、更出色地完成工作、成长成独当一面",
   "boss": {
     "id": "elvin",
     "name": "Elvin",
@@ -33,24 +34,24 @@
       "id": "xiaoying",
       "name": "小影",
       "dept": "客户视频",
-      "status": "休息中",
-      "note": "客户短片字幕已交付",
+      "status": "开会中",
+      "note": "部门成长会议",
       "updated": "12-03 12:48"
     },
     {
       "id": "xiaoxin",
       "name": "小欣",
       "dept": "剪辑",
-      "status": "休息中",
-      "note": "宣传片成片已交付",
+      "status": "开会中",
+      "note": "部门成长会议",
       "updated": "12-03 01:32"
     },
     {
       "id": "aju",
       "name": "阿剧",
       "dept": "剧本",
-      "status": "休息中",
-      "note": "短片对白已交付",
+      "status": "开会中",
+      "note": "部门成长会议",
       "updated": "12-02 11:30"
     },
     {
@@ -89,24 +90,24 @@
       "id": "ayan",
       "name": "阿研",
       "dept": "R&D",
-      "status": "休息中",
-      "note": "每日情报简报已发",
+      "status": "开会中",
+      "note": "部门成长会议",
       "updated": "12-03 09:06"
     },
     {
       "id": "ashe",
       "name": "阿设",
       "dept": "品牌设计",
-      "status": "休息中",
-      "note": "品牌资产盘点已交付",
+      "status": "开会中",
+      "note": "部门成长会议",
       "updated": "12-01 13:38"
     },
     {
       "id": "ake",
       "name": "阿客",
       "dept": "客户对接",
-      "status": "休息中",
-      "note": "客户状态表已交付",
+      "status": "开会中",
+      "note": "部门成长会议",
       "updated": "12-01 13:37"
     },
     {
