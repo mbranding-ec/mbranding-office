@@ -7,7 +7,8 @@ h1{font-size:22px;margin:0;color:#ffd98a;letter-spacing:.5px}
 .sub{font-size:14px;color:#d8c2a2}
 .legend{display:flex;gap:14px;list-style:none;margin:0;padding:0;font-size:14px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid #fff}
-.notice{margin:8px 0 10px;padding:6px 12px;background:#4a2f1c;border:1px solid #a8743f;border-radius:8px;font-size:14px;color:#ffe2b0;display:inline-block}
+.notice{margin:8px 0 10px;padding:6px 12px;background:#2a3a2a;border:1px solid #5f8f5f;border-radius:8px;font-size:14px;color:#cfeccf;display:inline-block}
+.notice.stale{background:#4a2f1c;border-color:#a8743f;color:#ffe2b0}
 #stage{position:relative}
 #mapstage{position:relative}
 #tip{position:absolute;z-index:5;min-width:180px;max-width:250px;background:rgba(255,248,236,.97);color:#2a1d14;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.4);pointer-events:none}
