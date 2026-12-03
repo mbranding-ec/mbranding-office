@@ -914,9 +914,11 @@ async function main() {
     if (viewW < 8 || viewH < 8) return 1;
     return Math.min(viewW / NW, viewH / NH);
   }
+  function isNarrow() { return wrap.clientWidth <= 600; }
   function labelScale(cssPx) {
-    // 名字标签在屏幕坐标系：不随地图缩小。保证屏幕字号至少 MIN_LABEL_PX。
-    return Math.max(1, MIN_LABEL_PX / cssPx);
+    // 名字标签在屏幕坐标系：不随地图缩小。窄屏用更小字号，避免全图时互相重叠。
+    const min = isNarrow() ? 8 : MIN_LABEL_PX;
+    return Math.max(1, min / cssPx);
   }
   function fitToWindow() {
     setZoom(fitZoomVal());
@@ -1026,7 +1028,7 @@ async function main() {
   function placeZones() {
     signEls.forEach(({ sg, el }) => {
       const x = sg.x * zoom - camX, y = sg.y * zoom - camY;
-      const sc = labelScale(13);
+      const sc = labelScale(isNarrow() ? 9 : 13);
       el.style.transform = `translate(${x}px, ${y}px) scale(${sc})`;
       el.style.transformOrigin = 'top left';
       el.style.visibility = (x > viewW + 20 || y > viewH + 10 || x < -200 || y < -30) ? 'hidden' : 'visible';
@@ -1079,7 +1081,7 @@ async function main() {
       if (leftEdge < 8) { ox = 0; oy = 0; origin = 'translate(-50%, calc(-100% - 6px))'; }
     }
     const x = wx * zoom - camX + ox, y = wy * zoom - camY + oy;
-    const cssPx = isMobile() ? 14 : 16;
+    const cssPx = isNarrow() ? 9 : (isMobile() ? 14 : 16);
     const tagScale = labelScale(cssPx);
     el.style.transform = `translate(${x}px, ${y}px) ${origin} scale(${tagScale})`;
     el.style.visibility = (x < -80 || y < -40 || x > viewW + 80 || y > viewH + 40) ? 'hidden' : 'visible';
@@ -1099,28 +1101,183 @@ async function main() {
     placeTag(elvinTag, elvin.x + CHAR / 2, elvin.y + 2, elvin.e.status, { label: 'Elvin（CEO）' });
     placeZones();
     clampOverlays();
+    avoidZoombar();
+    uncrowdTags();
+    avoidZoombar();
+  }
+  function overlayInset(wr) {
+    const pad = 2;
+    const inset = { top: pad, right: pad, bottom: pad, left: pad };
+    const zb = document.getElementById('zoombar');
+    if (!zb) return inset;
+    const zr = zb.getBoundingClientRect();
+    const overlaps = zr.right > wr.left && zr.left < wr.right && zr.bottom > wr.top && zr.top < wr.bottom;
+    // 只在缩放条位于地图下半（手机）时给名字让出底部空间；桌面缩放条在右上，保持 v5 行为
+    if (overlaps && zr.top > wr.top + wr.height * 0.55) {
+      inset.bottom = Math.max(inset.bottom, wr.bottom - zr.top + 4);
+    }
+    return inset;
   }
   function clampOverlays() {
     const wr = wrap.getBoundingClientRect();
-    const pad = 2;
+    const inset = overlayInset(wr);
     const els = [...tagLayer.children, ...zoneLayer.children];
     els.forEach(el => {
       if (el.style.visibility === 'hidden') return;
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return;
       let dx = 0, dy = 0;
-      if (r.width >= wr.width - pad * 2) dx = wr.left + pad - r.left;
+      const maxW = wr.width - inset.left - inset.right;
+      const maxH = wr.height - inset.top - inset.bottom;
+      if (r.width >= maxW) dx = wr.left + inset.left - r.left;
       else {
-        if (r.left < wr.left + pad) dx = wr.left + pad - r.left;
-        if (r.right + dx > wr.right - pad) dx = wr.right - pad - r.right;
+        if (r.left < wr.left + inset.left) dx = wr.left + inset.left - r.left;
+        if (r.right + dx > wr.right - inset.right) dx = wr.right - inset.right - r.right;
       }
-      if (r.height >= wr.height - pad * 2) dy = wr.top + pad - r.top;
+      if (r.height >= maxH) dy = wr.top + inset.top - r.top;
       else {
-        if (r.top < wr.top + pad) dy = wr.top + pad - r.top;
-        if (r.bottom + dy > wr.bottom - pad) dy = wr.bottom - pad - r.bottom;
+        if (r.top < wr.top + inset.top) dy = wr.top + inset.top - r.top;
+        if (r.bottom + dy > wr.bottom - inset.bottom) dy = wr.bottom - inset.bottom - r.bottom;
       }
       if (dx || dy) el.style.transform += ` translate(${dx}px, ${dy}px)`;
     });
+  }
+  function hitBox(a, b, gap) {
+    const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return ox > gap && oy > gap ? { ox, oy } : null;
+  }
+  function clampDelta(wr, inset, r, dx, dy) {
+    if (r.left + dx < wr.left + inset.left) dx = wr.left + inset.left - r.left;
+    if (r.right + dx > wr.right - inset.right) dx = wr.right - inset.right - r.right;
+    if (r.top + dy < wr.top + inset.top) dy = wr.top + inset.top - r.top;
+    if (r.bottom + dy > wr.bottom - inset.bottom) dy = wr.bottom - inset.bottom - r.bottom;
+    return { dx, dy };
+  }
+  function avoidZoombar() {
+    const zb = document.getElementById('zoombar');
+    if (!zb) return;
+    const zr = zb.getBoundingClientRect();
+    const wr = wrap.getBoundingClientRect();
+    const inset = overlayInset(wr);
+    const bar = { left: zr.left, right: zr.right, top: zr.top, bottom: zr.bottom };
+    const barAtBottom = zr.top > wr.top + wr.height * 0.55;
+    const els = [...tagLayer.children, ...zoneLayer.children].filter(el => el.style.visibility !== 'hidden');
+    els.forEach(el => {
+      const r = el.getBoundingClientRect();
+      const hit = hitBox(r, bar, 0);
+      if (!hit) return;
+      let dx = 0, dy = 0;
+      if (barAtBottom) dy = zr.top - 2 - r.bottom;
+      else {
+        const toLeft = zr.left - 2 - r.right;
+        if (r.left + toLeft >= wr.left + inset.left) dx = toLeft;
+        else dy = zr.bottom + 2 - r.top;
+      }
+      const d = clampDelta(wr, inset, r, dx, dy);
+      if (d.dx || d.dy) el.style.transform += ` translate(${d.dx}px, ${d.dy}px)`;
+    });
+  }
+  function uncrowdTags() {
+    // 仅窄屏：把互相重叠或盖住角色的标签轻轻推开。桌面不跑，保证和 v5 一致。
+    if (!isNarrow()) return;
+    const wr = wrap.getBoundingClientRect();
+    const inset = overlayInset(wr);
+    const names = [...tagLayer.querySelectorAll('.nametag')].filter(el => el.style.visibility !== 'hidden');
+    const zones = [...zoneLayer.children].filter(el => el.style.visibility !== 'hidden');
+    const sprites = agents.map(a => {
+      const p = a.drawPos();
+      return { id: a.e.id, left: wr.left + p.x * zoom - camX, top: wr.top + p.y * zoom - camY, w: CHAR * zoom, h: CHAR * zoom, meetBelow: !!(isMeeting(a.e.status) && a.seat && a.seat.below) };
+    });
+    sprites.push({ id: 'elvin', left: wr.left + elvin.x * zoom - camX, top: wr.top + elvin.y * zoom - camY, w: CHAR * zoom, h: CHAR * zoom, meetBelow: false });
+    const rectOf = el => el.getBoundingClientRect();
+    const zbEl = document.getElementById('zoombar');
+    const bar = zbEl ? zbEl.getBoundingClientRect() : null;
+    const shift = (el, r, dx, dy) => {
+      const d = clampDelta(wr, inset, r, dx, dy);
+      if (!(d.dx || d.dy)) return false;
+      if (bar) {
+        const nxt = { left: r.left + d.dx, right: r.right + d.dx, top: r.top + d.dy, bottom: r.bottom + d.dy };
+        const hit = hitBox(nxt, bar, 0);
+        if (hit) {
+          if (bar.top > wr.top + wr.height * 0.55) d.dy -= hit.oy + 1;
+          else d.dx -= (nxt.right > bar.left ? hit.ox + 1 : 0);
+          const d2 = clampDelta(wr, inset, r, d.dx, d.dy);
+          d.dx = d2.dx; d.dy = d2.dy;
+          const nxt2 = { left: r.left + d.dx, right: r.right + d.dx, top: r.top + d.dy, bottom: r.bottom + d.dy };
+          if (hitBox(nxt2, bar, 0) || (!(d.dx || d.dy))) return false;
+        }
+      }
+      el.style.transform += ` translate(${d.dx}px, ${d.dy}px)`;
+      return true;
+    };
+    const separate = (elA, elB, a, b, moveA, moveB) => {
+      const hit = hitBox(a, b, 0);
+      if (!hit) return false;
+      let dx = 0, dy = 0;
+      if (hit.ox <= hit.oy) {
+        const dir = ((a.left + a.right) / 2 <= (b.left + b.right) / 2) ? -1 : 1;
+        dx = dir * (hit.ox / 2 + 0.5);
+      } else {
+        const dir = ((a.top + a.bottom) / 2 <= (b.top + b.bottom) / 2) ? -1 : 1;
+        dy = dir * (hit.oy / 2 + 0.5);
+      }
+      let moved = false;
+      if (moveA) moved = shift(elA, a, moveB ? dx : dx * 2, moveB ? dy : dy * 2) || moved;
+      if (moveB) moved = shift(elB, b, moveA ? -dx : -dx * 2, moveA ? -dy : -dy * 2) || moved;
+      return moved;
+    };
+    for (let iter = 0; iter < 12; iter++) {
+      let moved = false;
+      const nr = names.map(rectOf);
+      for (let i = 0; i < names.length; i++) {
+        for (let j = i + 1; j < names.length; j++) {
+          if (separate(names[i], names[j], nr[i], nr[j], true, true)) {
+            moved = true; nr[i] = rectOf(names[i]); nr[j] = rectOf(names[j]);
+          }
+        }
+      }
+      for (let i = 0; i < names.length; i++) {
+        const id = names[i].dataset.id;
+        for (const s of sprites) {
+          const sr = { left: s.left, right: s.left + s.w, top: s.top, bottom: s.top + s.h };
+          if (s.id === id) {
+            const top = s.meetBelow ? sr.top : sr.top + s.h * 0.4;
+            const bottom = s.meetBelow ? sr.top + s.h * 0.6 : sr.bottom;
+            const body = { left: sr.left, right: sr.right, top, bottom };
+            const hit = hitBox(nr[i], body, 0);
+            if (!hit) continue;
+            const mid = (sr.left + sr.right) / 2;
+            const preferLeft = mid <= (wr.left + wr.width / 2);
+            const dx = preferLeft ? -(nr[i].right - body.left + 2) : (body.right - nr[i].left + 2);
+            const dy = s.meetBelow ? (body.bottom - nr[i].top + 1) : -(nr[i].bottom - body.top + 1);
+            if (shift(names[i], nr[i], dx, 0) || shift(names[i], nr[i], -dx, 0) || shift(names[i], nr[i], 0, dy)) {
+              moved = true; nr[i] = rectOf(names[i]);
+            }
+          } else if (hitBox(nr[i], sr, 0)) {
+            const hit = hitBox(nr[i], sr, 0);
+            let dx = 0, dy = 0;
+            if (hit.oy <= hit.ox) dy = (nr[i].top + nr[i].bottom) / 2 < (sr.top + sr.bottom) / 2 ? -(hit.oy + 1) : (hit.oy + 1);
+            else dx = (nr[i].left + nr[i].right) / 2 < (sr.left + sr.right) / 2 ? -(hit.ox + 1) : (hit.ox + 1);
+            if (shift(names[i], nr[i], dx, dy)) { moved = true; nr[i] = rectOf(names[i]); }
+          }
+        }
+      }
+      const zr = zones.map(rectOf);
+      for (let i = 0; i < zones.length; i++) {
+        for (let j = 0; j < names.length; j++) {
+          if (separate(zones[i], names[j], zr[i], nr[j], true, false)) {
+            moved = true; zr[i] = rectOf(zones[i]);
+          }
+        }
+        for (let j = i + 1; j < zones.length; j++) {
+          if (separate(zones[i], zones[j], zr[i], zr[j], true, true)) {
+            moved = true; zr[i] = rectOf(zones[i]); zr[j] = rectOf(zones[j]);
+          }
+        }
+      }
+      if (!moved) break;
+    }
   }
 
   // init camera: 打开即适合窗口，整张地图落在容器内
@@ -1147,6 +1304,63 @@ async function main() {
   });
   document.getElementById('zoomFit').addEventListener('click', () => {
     fitToWindow();
+  });
+
+  const updateBtn = document.getElementById('updateOffice');
+  const updateToast = document.getElementById('update-toast');
+  const UPDATE_HINT = '请在 Grok Bot 里跟灵灵说「更新办公室」';
+  let toastTimer = 0;
+  function hideUpdateToast() {
+    clearTimeout(toastTimer);
+    toastTimer = 0;
+    if (updateToast) updateToast.hidden = true;
+  }
+  function placeUpdateToast() {
+    if (!updateToast || !updateBtn) return;
+    const stage = document.getElementById('mapstage');
+    const sr = stage.getBoundingClientRect();
+    const zb = document.getElementById('zoombar').getBoundingClientRect();
+    updateToast.textContent = UPDATE_HINT;
+    updateToast.style.right = 'auto';
+    updateToast.style.left = '8px';
+    updateToast.style.top = 'auto';
+    updateToast.style.bottom = 'auto';
+    updateToast.style.maxWidth = Math.max(180, Math.min(zb.width + 8, sr.width - 16)) + 'px';
+    const tw = updateToast.offsetWidth || 260;
+    let left = zb.right - sr.left - tw;
+    left = Math.max(8, Math.min(left, sr.width - tw - 8));
+    const barAtBottom = zb.top > sr.top + sr.height * 0.55;
+    updateToast.style.left = left + 'px';
+    if (barAtBottom) updateToast.style.bottom = (sr.bottom - zb.top + 6) + 'px';
+    else updateToast.style.top = (zb.bottom - sr.top + 6) + 'px';
+  }
+  function showUpdateToast() {
+    if (!updateToast) return;
+    updateToast.textContent = UPDATE_HINT;
+    updateToast.hidden = false;
+    placeUpdateToast();
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideUpdateToast, 4500);
+  }
+  if (updateBtn) {
+    updateBtn.addEventListener('click', ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      showUpdateToast();
+    });
+  }
+  if (updateToast) {
+    updateToast.addEventListener('click', ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      hideUpdateToast();
+    });
+  }
+  document.addEventListener('click', ev => {
+    if (!updateToast || updateToast.hidden) return;
+    if (updateBtn && updateBtn.contains(ev.target)) return;
+    if (updateToast.contains(ev.target)) return;
+    hideUpdateToast();
   });
 
   // ---------- pan (drag) + pinch / ctrl-wheel zoom ----------
