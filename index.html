@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AI 办公室 · 2D 动态版 v5</title>
+<title>AI 办公室 · 2D 动态版 v6</title>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
 <link rel="icon" href="favicon.ico">
-<link rel="stylesheet" href="css/office2d.css?v=t34s5">
+<link rel="stylesheet" href="css/office2d.css?v=t34s6">
 </head>
 <body>
 <header class="top">
@@ -32,7 +32,9 @@
     <span id="zoomPct">4×</span>
     <button type="button" id="zoomIn" title="放大" aria-label="放大">+</button>
     <button type="button" id="zoomFit" title="适合窗口">适合窗口</button>
+    <button type="button" id="updateOffice" title="更新办公室" aria-label="更新办公室">更新办公室</button>
   </div>
+  <div id="update-toast" hidden role="status">请在 Grok Bot 里跟灵灵说「更新办公室」</div>
   </div>
   <div id="tip" hidden></div>
   <p class="hint">拖动地图平移，用 + / − / 适合窗口 调整大小（Ctrl + 滚轮也可缩放）。悬停或点按角色查看备注。<span class="mob">默认显示全图，可用双指或 + 放大后拖动查看，名字会保持清晰。</span></p>
@@ -173,6 +175,6 @@
  ]
 }
 </script>
-<script src="js/office2d.js?v=t34s5"></script>
+<script src="js/office2d.js?v=t34s6"></script>
 </body>
 </html>
