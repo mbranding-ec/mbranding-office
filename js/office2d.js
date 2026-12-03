@@ -11,15 +11,23 @@ const CHAR_POOL = ['Princess','Boy','Woman','Cavegirl','Villager','EggGirl','Cav
   'FighterRed','Samurai','OldWoman','Villager5','Master','EggBoy'];
 const BOSS_SPRITE = 'Noble';
 const STATUS = {
-  '在做':     { color: '#3fbf6f', glyph: '⌨', label: '在做' },
+  '在做':     { color: '#3fbf6f', glyph: '⌨', label: '工作中' },
+  '工作中':   { color: '#3fbf6f', glyph: '⌨', label: '工作中' },
   '等待批准': { color: '#f2a93b', glyph: '!', label: '等待批准' },
+  '开会中':   { color: '#8b6cc9', glyph: '会', label: '开会中' },
   '休息中':   { color: '#6b8aa0', glyph: 'Ⅱ', label: '休息中' },
   '暂停':     { color: '#6b8aa0', glyph: 'Ⅱ', label: '休息中' }, // 旧值兼容
 };
 const statusOf = s => STATUS[s] || { color: '#7aa7ff', glyph: '·', label: s || '未知' };
 const isResting = s => s === '休息中' || s === '暂停';
-const REST_ZONES = ['meet', 'fun', 'dining', 'tea', 'lounge'];
+const isWorking = s => s === '在做' || s === '工作中';
+const isMeeting = s => s === '开会中';
+const isAway = s => isResting(s) || isMeeting(s);
+const REST_ZONES = ['fun', 'dining', 'tea', 'lounge']; // 开会时休息的人不走进会议室
 const ZONE_CN = { meet: '会议室', fun: '娱乐区', dining: '餐厅', tea: '茶水间', lounge: '休息室' };
+const MEET_TITLE = '会议：怎样让每个部门更独立、更出色地完成工作、成长成独当一面';
+const MEET_TITLE_SHORT = '会议：部门成长';
+const MEET_NOTE = '部门成长会议';
 
 // ---------- deterministic noise ----------
 const hash = (x, y, s = 0) => { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -290,7 +298,7 @@ function furnish(M, entries) {
   // ----- 工位区（按部门分区）-----
   const R = rooms.work;
   M.desks.forEach((d, i) => {
-    const e = entries[i]; const paused = e && isResting(e.status);
+    const e = entries[i]; const paused = e && isAway(e.status);
     const x = d.x, y = d.y;
     // chair (back view) — drawn before seated character
     P((y + 2) * T - 3, ctx => { blit(ctx, 'ken', kenRect(1, 2), x * T + 8, (y + 1) * T - 1); if (paused) greyOut(ctx, x * T + 8, (y + 1) * T - 1, 16, 16); });
@@ -441,14 +449,22 @@ function furnish(M, entries) {
   table(tx, ty, tw, 2);
   for (let i = 0; i < tw; i++) { ken(0, 2, tx + i, ty - 1, (ty) * T - 4); ken(1, 2, tx + i, ty + 2, (ty + 3) * T - 2); }
   ken(2, 2, tx + tw, ty, (ty + 1) * T); ken(3, 2, tx - 1, ty + 1, (ty + 2) * T);
+  // 座位：先下排（背对门口、面向桌子），再两侧，最后上排。人多了就站在桌子周围。
+  const meetSeats = [];
+  for (let i = 0; i < tw; i++) meetSeats.push({ x: tx + i, y: ty + 2, face: 'up' });
+  meetSeats.push({ x: tx + tw, y: ty, face: 'left' });
+  meetSeats.push({ x: tx - 1, y: ty + 1, face: 'right' });
+  for (let i = 0; i < tw; i++) meetSeats.push({ x: tx + i, y: ty - 1, face: 'down' });
+  const taken = new Set(meetSeats.map(s => s.x + ',' + s.y));
+  for (const [x, y, face] of [[tx + tw, ty + 1, 'left'], [tx - 1, ty, 'right'], [tx + 2, ty + 3, 'up'], [tx + 3, ty + 3, 'up'], [tx + 2, ty - 2, 'down'], [tx + 3, ty - 2, 'down']]) {
+    if (x < Mt.x0 || x > Mt.x1 || y < Mt.y0 || y > Mt.y1) continue;
+    if (blocked[y][x] || taken.has(x + ',' + y)) continue;
+    meetSeats.push({ x, y, face, stand: true });
+  }
+  M.meetSeats = meetSeats;
+  M.meetTable = { x: tx, y: ty, w: tw, h: 2 };
   plant(Mt.x0, Mt.y0); plant(Mt.x1, Mt.y0); plant(Mt.x1, Mt.y1);
   light(tx + 3, ty + 1, 80, 0.2);
-  for (let i = 0; i < tw; i += 2) {
-    poi(tx + i, ty - 1, 'down', 'meet', '在会议室闲聊');
-    poi(tx + i, ty + 2, 'up', 'meet', '在会议室闲聊');
-  }
-  poi(tx + tw, ty, 'left', 'meet', '在会议室开会');
-  poi(tx - 1, ty + 1, 'right', 'meet', '在会议室开会');
 
   // ----- 茶水间 -----
   const Te = rooms.tea;
@@ -579,7 +595,18 @@ class Agent {
     this.poi = null; this.waitSpot = null; this.preferZone = null;
     const st = entry.status;
     if (st === '等待批准') { this.timer = rand(0.3, 2.5); this.activity = '在工位'; }
+    else if (isMeeting(st)) { this.timer = 1e9; this.activity = MEET_NOTE; this.state = 'meet'; }
     else if (isResting(st)) { this.timer = 0.12 + (idx % 10) * 0.1; this.activity = '准备去休息'; }
+  }
+  sitInMeeting(i) {
+    const seats = this.M.meetSeats || [];
+    const seat = seats[i] || seats[seats.length - 1];
+    if (!seat) return;
+    this.tx = seat.x; this.ty = seat.y;
+    this.x = seat.x * T; this.y = seat.y * T;
+    this.dir = seat.face || 'up';
+    this.state = 'meet'; this.path = null; this.timer = 1e9;
+    this.activity = MEET_NOTE; this.meetStand = !!seat.stand;
   }
   seated() { return this.state === 'sit' && !this.path; }
   goTo(tx, ty, then) {
@@ -611,10 +638,15 @@ class Agent {
       } else if (this.state === 'wait' && this.timer <= 0) { this.dir = Math.random() < 0.75 ? 'left' : pick(['down', 'up']); this.timer = rand(1.5, 4); }
       return;
     }
+    if (isMeeting(st)) {
+      if (this.state !== 'meet') this.state = 'meet';
+      this.timer = 1e9;
+      return;
+    }
     if (isResting(st)) {
       if ((this.state === 'sit' || this.state === 'idle') && this.timer <= 0) this.goRest();
     }
-    // 在做：留在工位，不走开
+    // 工作中：留在工位，不走开
   }
   occupiedTiles() {
     const set = new Set();
@@ -677,19 +709,29 @@ class Agent {
     if (this.path) return Math.floor(this.dist / 5) % 4;
     return 0;
   }
+  inMeeting() { return this.state === 'meet' && !this.path; }
   drawPos() {
     let ox = 0, oy = 0;
     if (this.seated()) { ox = 6; oy = -8; }
+    if (this.inMeeting()) {
+      const bob = Math.floor(performance.now() / 520 + this.idx) % 2 ? -1 : 0;
+      if (this.meetStand) { ox = 0; oy = bob; }
+      else if (this.dir === 'down') { ox = 0; oy = -3 + bob; }
+      else if (this.dir === 'left') { ox = -1; oy = -5 + bob; }
+      else if (this.dir === 'right') { ox = 1; oy = -5 + bob; }
+      else { ox = 0; oy = -6 + bob; } // up, facing the table
+    }
     if (this.state === 'wait' && !this.path) oy = Math.floor(performance.now() / 400 + this.idx) % 2 ? -1 : 0;
     return { x: this.x + ox, y: this.y + oy };
   }
-  base() { return this.seated() ? this.y + CHAR - 2 : this.y + CHAR; }
+  base() { return (this.seated() || this.inMeeting()) ? this.y + CHAR - 2 : this.y + CHAR; }
   draw(ctx) {
     const im = IMG['ch_' + this.sprite]; const p = this.drawPos();
     if (!this.seated() && IMG.shadow) ctx.drawImage(IMG.shadow, 0, 0, 12, 7, Math.round(p.x + (CHAR - 16) / 2), Math.round(p.y + CHAR - 6), 16, 9);
     if (!im) { ctx.fillStyle = '#f0f'; ctx.fillRect(p.x + 4, p.y + 2, 8, 12); return; }
     let fr = this.frame(); let dir = this.dir;
     if (this.seated()) { dir = 'up'; fr = 0; }
+    if (this.inMeeting()) fr = 0;
     ctx.drawImage(im, DIRS[dir] * 16, fr * 16, 16, 16, Math.round(p.x), Math.round(p.y), CHAR, CHAR);
     if (this.seated()) { // typing hands bob
       const t = performance.now() / 120 + this.idx * 3;
@@ -699,26 +741,37 @@ class Agent {
   }
 }
 
+function parseUpdated(s) {
+  const m = String(s || '').match(/(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+  if (!m) return 0;
+  return Date.UTC(2026, +m[1] - 1, +m[2], +m[3], +m[4]);
+}
+function isMeetingExcluded(e) { return e.id === 'ayin' || e.name === '阿印'; }
+function enforceBusyFloor(entries) {
+  // 阿印：部门暂缓设立，不参加展示会议
+  entries.forEach(e => {
+    if (isMeetingExcluded(e) && isMeeting(e.status)) {
+      e.status = '休息中'; e.note = '部门暂缓设立';
+    }
+  });
+  const n = entries.length, need = Math.ceil(n / 2);
+  const have = entries.filter(e => isWorking(e.status) || isMeeting(e.status)).length;
+  let deficit = need - have;
+  if (deficit <= 0) return;
+  const idle = entries.filter(e => isResting(e.status) && !isMeetingExcluded(e))
+    .sort((a, b) => (parseUpdated(b.updated) - parseUpdated(a.updated)) || String(a.id).localeCompare(String(b.id)));
+  idle.slice(0, deficit).forEach(e => { e.status = '开会中'; e.note = MEET_NOTE; });
+}
+
 // ---------- banner / 自动刷新 ----------
 function setBanner(data) {
   const bar = document.getElementById('noticebar'), el = document.getElementById('notice');
   if (data.offline || !data.updated || data.updated === '–') { el.textContent = data.notice || '状态暂时无法获取 · 显示离线占位'; bar.classList.add('stale'); return; }
-  let txt = '状态每 30 分钟更新 · 最后更新 ' + data.updated;
-  const t = Date.parse(data.updated_at || '');
-  if (!isNaN(t) && Date.now() - t > 90 * 60 * 1000) { txt += '（已超过 90 分钟未更新）'; bar.classList.add('stale'); } else bar.classList.remove('stale');
-  el.textContent = txt;
+  el.textContent = '最后更新 ' + data.updated;
+  bar.classList.remove('stale');
 }
 function scheduleRefresh(data) {
-  if (location.protocol === 'file:') return;
-  const loaded = data.updated_at || '';
-  setInterval(async () => {
-    try {
-      const r = await fetch('status.json?t=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return;
-      const j = await r.json();
-      if ((j.updated_at || '') !== loaded) location.reload(); else setBanner(j);
-    } catch (e) { /* 网络问题时保持当前画面 */ }
-  }, 5 * 60 * 1000);
+  // CEO 已关掉自动同步，页面不再定时刷新。
 }
 
 // ======================================================================
@@ -727,6 +780,7 @@ function scheduleRefresh(data) {
 async function main() {
   const data = await loadData();
   const entries = (data.departments || []).map((e, i) => ({ id: e.id || 'd' + i, name: e.name || '?', dept: e.dept || '', status: e.status || '在做', note: e.note || '', updated: e.updated || '', sprite: e.sprite, zone: e.zone, office: e.office }));
+  enforceBusyFloor(entries);
   const boss = data.boss || { name: 'Elvin', dept: 'CEO', status: '在做', note: '' };
   document.getElementById('count').textContent = entries.length;
   document.getElementById('source').textContent = data._source;
@@ -765,6 +819,7 @@ async function main() {
   const agents = [];
   entries.forEach((e, i) => agents.push(new Agent(M, e, i, M.desks[i])));
   M.agents = agents;
+  agents.filter(a => isMeeting(a.e.status)).forEach((a, i) => a.sitInMeeting(i));
   const resters = agents.filter(a => isResting(a.e.status));
   resters.forEach((a, i) => { a.preferZone = REST_ZONES[i % REST_ZONES.length]; a.timer = 0.08 + (i % 10) * 0.1; });
   M.agentAtDesk = i => agents.some(a => a.idx === i && a.seated());
@@ -867,6 +922,40 @@ async function main() {
     zoneLayer.appendChild(el);
     return { sg, el };
   });
+  const meetBanner = document.createElement('button');
+  meetBanner.type = 'button';
+  meetBanner.id = 'meet-banner';
+  meetBanner.className = 'meet-banner';
+  meetBanner.setAttribute('aria-label', MEET_TITLE);
+  zoneLayer.appendChild(meetBanner);
+  meetBanner.addEventListener('click', ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    const r = meetBanner.getBoundingClientRect(), pr = document.getElementById('stage').getBoundingClientRect();
+    showMeetTitleTip(r.left + r.width / 2, r.bottom, pr);
+  });
+  meetBanner.addEventListener('pointerdown', ev => ev.stopPropagation());
+  function showMeetTitleTip(x, y, pr) {
+    const tip = document.getElementById('tip');
+    tip.innerHTML = `<b>会议室</b><span class="d">展示用</span><br><span class="chip" style="background:#8b6cc9">开会中</span><div class="n">${esc(MEET_TITLE)}</div>`;
+    tip.hidden = false;
+    let L = x - pr.left + 10, Tp = y - pr.top + 8;
+    if (L + 240 > pr.width) L = Math.max(4, x - pr.left - 250);
+    if (Tp + 140 > pr.height) Tp = Math.max(4, y - pr.top - 120);
+    tip.style.left = L + 'px'; tip.style.top = Tp + 'px';
+  }
+  function placeMeetBanner() {
+    const r = M.rooms.meet; if (!r) return;
+    const compact = zoom < 0.85;
+    meetBanner.textContent = compact ? MEET_TITLE_SHORT : MEET_TITLE;
+    meetBanner.classList.toggle('compact', compact);
+    const roomW = (r.x1 - r.x0 + 1) * T * zoom;
+    const maxW = compact ? Math.max(112, Math.min(128, roomW + 4)) : Math.max(180, Math.min(roomW - 6, viewW - 16));
+    meetBanner.style.maxWidth = maxW + 'px';
+    const x = r.x0 * T * zoom - camX + 6;
+    const y = r.y0 * T * zoom - camY + 4;
+    meetBanner.style.transform = `translate(${x}px, ${y}px)`;
+    meetBanner.style.visibility = (x > viewW + 20 || y > viewH + 20 || x < -180 || y < -60) ? 'hidden' : 'visible';
+  }
   function placeZones() {
     signEls.forEach(({ sg, el }) => {
       const x = sg.x * zoom - camX, y = sg.y * zoom - camY;
@@ -878,11 +967,13 @@ async function main() {
     const short = zoom < 2.2 || viewW < 520;
     for (const k in zoneEls) {
       const r = M.rooms[k], el = zoneEls[k];
+      if (k === 'meet') { el.style.visibility = 'hidden'; continue; } // 改由会议标题横幅显示
       el.textContent = short && r.short ? r.short : r.name;
       const x = r.x0 * T * zoom - camX + 8, y = r.y0 * T * zoom - camY + 6;
       el.style.transform = `translate(${x}px, ${y}px)`;
       el.style.visibility = (x > viewW + 40 || y > viewH + 20 || x < -160 || y < -40) ? 'hidden' : 'visible';
     }
+    placeMeetBanner();
   }
 
   // name tags (HTML overlays, crisp text, always visible)
@@ -896,7 +987,7 @@ async function main() {
     tagLayer.appendChild(el);
     return el;
   }
-  const agentTags = agents.map(a => makeTag(a.e.id, a.e.name, isResting(a.e.status) ? 'rest' : ''));
+  const agentTags = agents.map(a => makeTag(a.e.id, a.e.name, isMeeting(a.e.status) ? 'meet' : isResting(a.e.status) ? 'rest' : ''));
   const elvinTag = makeTag('elvin', 'Elvin（CEO）', 'boss');
 
   function placeTag(el, wx, wy, status, opts = {}) {
@@ -907,8 +998,16 @@ async function main() {
     if (opts.label != null) el.querySelector('.nm').textContent = opts.label;
     el.classList.toggle('waiting', !!opts.waiting);
     el.classList.toggle('rest', isResting(status));
+    el.classList.toggle('meet', isMeeting(status));
     el.classList.toggle('hover', hoverId && hoverId === el.dataset.id);
     let ox = 0, oy = 0, origin = 'translate(-50%, calc(-100% - 6px))';
+    if (isMeeting(status)) {
+      if (zoom < 0.7) { el.style.visibility = 'hidden'; return; } // 全图缩小时标题横幅已说明会议，避免名字盖住标题
+      const i = opts.meetI || 0;
+      ox = ((i % 3) - 1) * 10;
+      oy = 10 + Math.floor(i / 3) * 15;
+      origin = 'translate(-50%, 0)';
+    }
     if (opts.waiting) {
       ox = -12; oy = 10 + (opts.waitI || 0) * 6; origin = 'translate(-100%, -30%)';
       const leftEdge = wx * zoom - camX + ox - 130; // approx tag width
@@ -925,8 +1024,9 @@ async function main() {
       const p = a.drawPos();
       const waiting = a.e.status === '等待批准' && a.state === 'wait' && !a.path;
       const waitI = (waiting && a.waitSpot) ? Math.max(0, a.M.waitSpots.indexOf(a.waitSpot)) : 0;
+      const meetI = isMeeting(a.e.status) ? agents.filter(x => isMeeting(x.e.status)).indexOf(a) : 0;
       placeTag(agentTags[i], p.x + CHAR / 2, p.y + 2, a.e.status, {
-        waiting, waitI,
+        waiting, waitI, meetI,
         label: waiting ? `${a.e.name} · 等待批准` : a.e.name
       });
     });
@@ -1077,13 +1177,16 @@ async function main() {
   function showTip(h, x, y) {
     if (!h) { tip.hidden = true; hoverId = null; return; }
     hoverId = h.e.id; const s = statusOf(h.e.status);
-    const restLine = isResting(h.e.status)
-      ? `休息中 · 最近：${esc(h.e.note || '待命')}${h.e.updated ? ' · 最后活动 ' + esc(h.e.updated) : ''}`
-      : esc(h.act || '');
-    const extra = isResting(h.e.status)
-      ? (h.act ? `<div class="n">${esc(h.act)}</div>` : '')
-      : `${h.e.note ? `<div class="n">${esc(h.e.note)}</div>` : ''}${h.e.updated ? `<div class="ph">最后活动 ${esc(h.e.updated)}</div>` : ''}`;
-    tip.innerHTML = `<b>${esc(h.e.name)}</b><span class="d">${esc(h.e.dept)}</span><br><span class="chip" style="background:${s.color}">${esc(s.label)}</span> <span class="act">${restLine}</span>${extra}`;
+    let act = esc(h.act || '');
+    let extra = `${h.e.note ? `<div class="n">${esc(h.e.note)}</div>` : ''}${h.e.updated ? `<div class="ph">最后活动 ${esc(h.e.updated)}</div>` : ''}`;
+    if (isMeeting(h.e.status)) {
+      act = '开会中 · ' + esc(h.e.note || MEET_NOTE);
+      extra = `<div class="n">${esc(MEET_TITLE)}</div>` + (h.e.updated ? `<div class="ph">最后活动 ${esc(h.e.updated)}</div>` : '');
+    } else if (isResting(h.e.status)) {
+      act = `休息中 · 最近：${esc(h.e.note || '待命')}${h.e.updated ? ' · 最后活动 ' + esc(h.e.updated) : ''}`;
+      extra = h.act ? `<div class="n">${esc(h.act)}</div>` : '';
+    }
+    tip.innerHTML = `<b>${esc(h.e.name)}</b><span class="d">${esc(h.e.dept)}</span><br><span class="chip" style="background:${s.color}">${esc(s.label)}</span> <span class="act">${act}</span>${extra}`;
     tip.hidden = false; const pr = document.getElementById('stage').getBoundingClientRect();
     let L = x - pr.left + 14, Tp = y - pr.top + 14; if (L + 240 > pr.width) L = Math.max(4, x - pr.left - 250); if (Tp + 120 > pr.height) Tp = Math.max(4, y - pr.top - 80);
     tip.style.left = L + 'px'; tip.style.top = Tp + 'px';
@@ -1092,7 +1195,7 @@ async function main() {
   // ---------- roster ----------
   const roster = document.getElementById('roster');
   roster.innerHTML = '';
-  const mk = (e, sprite, i) => { const s = statusOf(e.status); const li = document.createElement('li'); li.className = 'card' + (isResting(e.status) ? ' rest' : '');
+  const mk = (e, sprite, i) => { const s = statusOf(e.status); const li = document.createElement('li'); li.className = 'card' + (isMeeting(e.status) ? ' meet' : isResting(e.status) ? ' rest' : '');
     li.innerHTML = `<i class="av" style="background-image:url(assets/chars/${sprite}.png)"></i><div><b>${esc(e.name)}</b><span class="d">${esc(e.dept)}</span><div class="n">${esc(e.note)}</div></div><span class="chip" style="background:${s.color}">${esc(s.label)}</span>`; roster.appendChild(li); };
   mk({ ...boss, name: 'Elvin', dept: 'CEO · 老板办公室', status: boss.status }, BOSS_SPRITE);
   entries.forEach((e, i) => mk(e, e.sprite || CHAR_POOL[i % CHAR_POOL.length], i));
@@ -1124,6 +1227,13 @@ async function main() {
   }
   requestAnimationFrame(loop);
   window.__office = { M, agents, entries, get zoom() { return zoom; }, get cam() { return { camX, camY, viewW, viewH }; },
+    focusRoom(key, z) {
+      const r = M.rooms[key]; if (!r) return;
+      setZoom(z || 2.2);
+      camX = ((r.x0 + r.x1 + 1) / 2) * T * zoom - viewW / 2;
+      camY = ((r.y0 + r.y1 + 1) / 2) * T * zoom - viewH / 2;
+      clampCam();
+    },
     snapshot() {
       return agents.map(a => {
         const tx = Math.round(a.x / T), ty = Math.round(a.y / T);
