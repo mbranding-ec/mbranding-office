@@ -1,0 +1,24 @@
+{
+  "placeholder": true,
+  "notice": "所有状态仅为示例，非真实任务数据",
+  "updated": "示例数据",
+  "boss": { "id": "elvin", "name": "Elvin", "dept": "CEO", "status": "在做", "note": "示例：老板办公室" },
+  "departments": [
+    { "id": "miya",    "name": "Miya", "dept": "超级助理", "status": "在做",     "note": "示例：整理今日待办（占位）" },
+    { "id": "mobai",   "name": "墨白", "dept": "短剧",     "status": "等待批准", "note": "示例：分镜稿待批准（占位）" },
+    { "id": "xiaoying","name": "小影", "dept": "客户视频", "status": "在做",     "note": "示例：客户短片（占位）" },
+    { "id": "xiaoxin", "name": "小欣", "dept": "剪辑",     "status": "在做",     "note": "示例：粗剪（占位）" },
+    { "id": "aju",     "name": "阿剧", "dept": "剧本",     "status": "在做",     "note": "示例：剧本初稿（占位）" },
+    { "id": "lingling","name": "灵灵", "dept": "课程",     "status": "在做",     "note": "示例：课程大纲（占位）" },
+    { "id": "nora",    "name": "Nora", "dept": "社媒",     "status": "在做",     "note": "示例：排期草稿（占位）" },
+    { "id": "ace",     "name": "阿策", "dept": "营销",     "status": "等待批准", "note": "示例：方案待批准（占位）" },
+    { "id": "ale",     "name": "阿乐", "dept": "音乐",     "status": "在做",     "note": "示例：配乐小样（占位）" },
+    { "id": "ayan",    "name": "阿研", "dept": "R&D",      "status": "在做",     "note": "示例：工具测试（占位）" },
+    { "id": "ashe",    "name": "阿设", "dept": "品牌设计", "status": "在做",     "note": "示例：视觉草图（占位）" },
+    { "id": "ake",     "name": "阿客", "dept": "客户对接", "status": "在做",     "note": "示例：客户跟进（占位）" },
+    { "id": "sales",   "name": "Sales","dept": "销售",     "status": "在做",     "note": "示例：线索整理（占位）" },
+    { "id": "c",       "name": "C",    "dept": "财务",     "status": "等待批准", "note": "示例：报销单待批准（占位）" },
+    { "id": "kefu",    "name": "客服", "dept": "客服",     "status": "在做",     "note": "示例：回复咨询（占位）" },
+    { "id": "ayin",    "name": "阿印", "dept": "印刷",     "status": "暂停",     "note": "暂停中" }
+  ]
+}
