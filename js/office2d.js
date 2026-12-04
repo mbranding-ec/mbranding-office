@@ -174,6 +174,12 @@ function buildMap(entries) {
   const groupOf = e => GROUPS.find(g => (e.zone && e.zone === g.key) || (!e.zone && g.depts.includes(e.dept)));
   const counts = {}; const overflow = [];
   entries.forEach((e, i) => {
+    // 颖欣｜老板娘：老板办公室内右侧空位，不占 Elvin 座位 (6,3)
+    if (e && (e.id === 'yingxin' || e.office === 'boss' || e.dept === '老板娘')) {
+      const x = 12, y = 4;
+      desks[i] = { i, x, y, chair: { x, y: y - 1 }, zone: 'boss' };
+      return;
+    }
     const o = officeOf(e);
     if (o && offices.includes(o)) { const [x, y] = o.desk; desks[i] = { i, x, y, chair: { x, y: y + 1 }, zone: o.key }; return; }
     let g = groupOf(e);
@@ -466,6 +472,16 @@ function furnish(M, entries) {
   plant(B.x1, B.y0); plant(B.x0, B.y1);
   pig('sofa_grey', (B.x0 + 8) * T, (B.y1) * T - 4, (B.y1 + 1) * T); block(B.x0 + 8, B.y1, 3, 1);
   light(bdx + 1, bdy, 90, 0.26);
+  // 颖欣工位：老板办公室右侧小桌，椅在桌后，不占 Elvin 的 (6,3)
+  if (entries.some(e => e && (e.id === 'yingxin' || e.dept === '老板娘' || e.office === 'boss'))) {
+    const ydx = 12, ydy = 4;
+    table(ydx, ydy, 2, 1);
+    P((ydy) * T + 1, ctx => blit(ctx, 'ken', kenRect(0, 3), ydx * T, (ydy - 1) * T - 2));
+    P((ydy + 1) * T + 1, ctx => {
+      ctx.fillStyle = '#2b2b33'; ctx.fillRect(ydx * T + 4, ydy * T + 1, 10, 7);
+      ctx.fillStyle = '#9aa3ad'; ctx.fillRect(ydx * T + 5, ydy * T + 2, 8, 1);
+    });
+  }
 
   // ----- 会议室 -----
   const Mt = rooms.meet;
@@ -853,6 +869,7 @@ function applyActivityStatus(entries, boss) {
 }
 function isMeetingExcluded(e) { return e.id === 'ayin' || e.name === '阿印'; }
 function areaOf(e) {
+  if (e && (e.id === 'yingxin' || e.office === 'boss' || e.dept === '老板娘' || e.area === 'boss')) return 'boss';
   const o = OFFICES.find(o => (e.office && e.office === o.key) || (!e.office && e.dept === o.dept));
   if (o) return o.key;
   const g = GROUPS.find(g => (e.zone && e.zone === g.key) || (!e.zone && g.depts.includes(e.dept)));
