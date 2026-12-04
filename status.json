@@ -12,7 +12,8 @@
     "status": "在做",
     "note": "审批中",
     "area": "boss",
-    "updated": "12-04 16:08"
+    "updated": "12-04 16:08",
+    "last_active": "2026-12-04T16:08:00+08:00"
   },
   "departments": [
     {
@@ -23,7 +24,7 @@
       "note": "宣传节奏建议已交",
       "area": "miya",
       "updated": "12-04 16:06",
-      "stay": true
+      "last_active": "2026-12-04T16:06:00+08:00"
     },
     {
       "id": "mobai",
@@ -32,7 +33,8 @@
       "status": "等待批准",
       "note": "致敬片成片待确认",
       "area": "film",
-      "updated": "12-04 16:07"
+      "updated": "12-04 16:07",
+      "last_active": "2026-12-04T16:07:00+08:00"
     },
     {
       "id": "xiaoying",
@@ -41,7 +43,8 @@
       "status": "休息中",
       "note": "字幕成片已交付",
       "area": "film",
-      "updated": "12-04 14:38"
+      "updated": "12-04 14:38",
+      "last_active": "2026-12-04T14:38:00+08:00"
     },
     {
       "id": "xiaoxin",
@@ -50,7 +53,8 @@
       "status": "等待批准",
       "note": "短片剪辑待确认",
       "area": "film",
-      "updated": "12-04 16:03"
+      "updated": "12-04 16:03",
+      "last_active": "2026-12-04T16:03:00+08:00"
     },
     {
       "id": "aju",
@@ -59,7 +63,8 @@
       "status": "休息中",
       "note": "推广片大纲已交",
       "area": "film",
-      "updated": "12-04 14:12"
+      "updated": "12-04 14:12",
+      "last_active": "2026-12-04T14:12:00+08:00"
     },
     {
       "id": "lingling",
@@ -69,7 +74,7 @@
       "note": "办公室页面状态同步",
       "area": "film",
       "updated": "12-04 16:11",
-      "stay": true
+      "last_active": "2026-12-04T16:11:00+08:00"
     },
     {
       "id": "nora",
@@ -78,7 +83,8 @@
       "status": "休息中",
       "note": "日常社媒待命中",
       "area": "mkt",
-      "updated": "12-04 12:14"
+      "updated": "12-04 12:14",
+      "last_active": "2026-12-04T12:14:00+08:00"
     },
     {
       "id": "ace",
@@ -87,7 +93,8 @@
       "status": "等待批准",
       "note": "课程漏斗方案已交",
       "area": "mkt",
-      "updated": "12-04 14:15"
+      "updated": "12-04 14:15",
+      "last_active": "2026-12-04T14:15:00+08:00"
     },
     {
       "id": "ale",
@@ -97,7 +104,7 @@
       "note": "歌曲版本已交付待选",
       "area": "design",
       "updated": "12-04 12:19",
-      "stay": true
+      "last_active": "2026-12-04T12:19:00+08:00"
     },
     {
       "id": "ayan",
@@ -107,7 +114,7 @@
       "note": "客群痛点短稿已交",
       "area": "rd",
       "updated": "12-04 14:10",
-      "stay": true
+      "last_active": "2026-12-04T14:10:00+08:00"
     },
     {
       "id": "ashe",
@@ -116,7 +123,8 @@
       "status": "等待批准",
       "note": "品牌标志待选定",
       "area": "design",
-      "updated": "12-04 12:20"
+      "updated": "12-04 12:20",
+      "last_active": "2026-12-04T12:20:00+08:00"
     },
     {
       "id": "ake",
@@ -126,7 +134,7 @@
       "note": "客户状态表已交付",
       "area": "client",
       "updated": "12-04 12:20",
-      "stay": true
+      "last_active": "2026-12-04T12:20:00+08:00"
     },
     {
       "id": "sales",
@@ -136,7 +144,7 @@
       "note": "日常销售待命中",
       "area": "mkt",
       "updated": "12-04 12:19",
-      "stay": true
+      "last_active": "2026-12-04T12:19:00+08:00"
     },
     {
       "id": "c",
@@ -146,7 +154,7 @@
       "note": "账目已入账待补资料",
       "area": "cfin",
       "updated": "12-04 12:14",
-      "stay": true
+      "last_active": "2026-12-04T12:14:00+08:00"
     },
     {
       "id": "kefu",
@@ -155,7 +163,8 @@
       "status": "休息中",
       "note": "日常咨询待命中",
       "area": "client",
-      "updated": "12-04 12:19"
+      "updated": "12-04 12:19",
+      "last_active": "2026-12-04T12:19:00+08:00"
     },
     {
       "id": "ayin",
@@ -164,7 +173,8 @@
       "status": "休息中",
       "note": "部门暂缓设立",
       "area": "design",
-      "updated": "12-01 14:03"
+      "updated": "12-01 14:03",
+      "last_active": "2026-12-01T14:03:00+08:00"
     }
   ]
 }
