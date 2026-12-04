@@ -15,8 +15,8 @@ const STATUS = {
   '工作中':   { color: '#3fbf6f', glyph: '⌨', label: '工作中' },
   '等待批准': { color: '#f2a93b', glyph: '!', label: '等待批准' },
   '开会中':   { color: '#8b6cc9', glyph: '会', label: '开会中' },
-  '休息中':   { color: '#6b8aa0', glyph: 'Ⅱ', label: '休息中' },
-  '暂停':     { color: '#6b8aa0', glyph: 'Ⅱ', label: '休息中' }, // 旧值兼容
+  '休息中':   { color: '#6b8aa0', glyph: 'Ⅱ', label: '超过 3 天未活动' },
+  '暂停':     { color: '#6b8aa0', glyph: 'Ⅱ', label: '超过 3 天未活动' }, // 旧值兼容
 };
 const statusOf = s => STATUS[s] || { color: '#7aa7ff', glyph: '·', label: s || '未知' };
 const isResting = s => s === '休息中' || s === '暂停';
@@ -791,10 +791,35 @@ class Agent {
   }
 }
 
-function parseUpdated(s) {
-  const m = String(s || '').match(/(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+function parseLastActive(e) {
+  if (!e) return 0;
+  if (e.last_active) {
+    const t = Date.parse(e.last_active);
+    if (!Number.isNaN(t)) return t;
+  }
+  const m = String(e.updated || '').match(/(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
   if (!m) return 0;
-  return Date.UTC(2026, +m[1] - 1, +m[2], +m[3], +m[4]);
+  const t = Date.parse(`2026-${m[1]}-${m[2]}T${m[3]}:${m[4]}:00+08:00`);
+  return Number.isNaN(t) ? 0 : t;
+}
+const STALE_MS = 3 * 24 * 60 * 60 * 1000;
+function isStale(e, now) {
+  const t = parseLastActive(e);
+  if (!t) return false;
+  return (now - t) > STALE_MS;
+}
+// CEO 2026-12-04：默认绿灯；等待批准 / 开会中保留原色；仅 last_active 距今超过 3 天才灰色。不再留守。
+function applyActivityStatus(entries, boss) {
+  const now = Date.now();
+  const apply = e => {
+    if (!e) return;
+    e.stay = false;
+    if (e.status === '等待批准' || isMeeting(e.status)) return;
+    if (isStale(e, now)) e.status = '休息中';
+    else if (isResting(e.status) || !e.status) e.status = '在做';
+  };
+  (entries || []).forEach(apply);
+  apply(boss);
 }
 function isMeetingExcluded(e) { return e.id === 'ayin' || e.name === '阿印'; }
 function areaOf(e) {
@@ -802,24 +827,6 @@ function areaOf(e) {
   if (o) return o.key;
   const g = GROUPS.find(g => (e.zone && e.zone === g.key) || (!e.zone && g.depts.includes(e.dept)));
   return g ? g.key : (e.area || null);
-}
-// 每个办公区至少 1 人「留守」：在本区工位，算工作中。status.json 已写好就沿用，没写才在这里补。
-function enforceStay(entries) {
-  STAY_AREAS.forEach(key => {
-    const mem = entries.filter(e => areaOf(e) === key);
-    if (!mem.length) return;
-    mem.forEach(e => { if (e.stay && isMeetingExcluded(e)) e.stay = false; });
-    let st = mem.filter(e => e.stay);
-    if (st.length > 1) st.slice(1).forEach(e => { e.stay = false; });
-    if (!st.length) {
-      const ok = mem.filter(e => !isMeetingExcluded(e));
-      if (!ok.length) { mem.forEach(e => { e.note = '部门暂缓设立'; }); return; }
-      ok.sort((a, b) => (isWorking(b.status) - isWorking(a.status)) || ((b.status !== '等待批准') - (a.status !== '等待批准')) ||
-        (parseUpdated(b.updated) - parseUpdated(a.updated)) || String(a.id).localeCompare(String(b.id)));
-      ok[0].stay = true; st = [ok[0]];
-    }
-    st.forEach(e => { if (!isWorking(e.status)) e.status = '工作中'; });
-  });
 }
 function enforceBusyFloor(entries) {
   // 新规则（CEO 2026-12-04）：会议室不一定要有人。只有 status.json 里真正开会的人才进会议室；
@@ -850,10 +857,10 @@ function scheduleRefresh(data) {
 async function main() {
   const data = await loadData();
   applyMeetingTitle(data);
-  const entries = (data.departments || []).map((e, i) => ({ id: e.id || 'd' + i, name: e.name || '?', dept: e.dept || '', status: e.status || '在做', note: e.note || '', updated: e.updated || '', sprite: e.sprite, zone: e.zone, office: e.office, area: e.area, stay: !!e.stay }));
-  enforceStay(entries);
+  const entries = (data.departments || []).map((e, i) => ({ id: e.id || 'd' + i, name: e.name || '?', dept: e.dept || '', status: e.status || '在做', note: e.note || '', updated: e.updated || '', last_active: e.last_active || '', sprite: e.sprite, zone: e.zone, office: e.office, area: e.area, stay: false }));
+  const boss = Object.assign({}, data.boss || { name: 'Elvin', dept: 'CEO', status: '在做', note: '' });
+  applyActivityStatus(entries, boss);
   enforceBusyFloor(entries);
-  const boss = data.boss || { name: 'Elvin', dept: 'CEO', status: '在做', note: '' };
   document.getElementById('count').textContent = entries.length;
   document.getElementById('source').textContent = data._source;
   setBanner(data);
@@ -1312,63 +1319,6 @@ async function main() {
     fitToWindow();
   });
 
-  const updateBtn = document.getElementById('updateOffice');
-  const updateToast = document.getElementById('update-toast');
-  const UPDATE_HINT = '请在 Grok Bot 里跟灵灵说「更新办公室」';
-  let toastTimer = 0;
-  function hideUpdateToast() {
-    clearTimeout(toastTimer);
-    toastTimer = 0;
-    if (updateToast) updateToast.hidden = true;
-  }
-  function placeUpdateToast() {
-    if (!updateToast || !updateBtn) return;
-    const stage = document.getElementById('mapstage');
-    const sr = stage.getBoundingClientRect();
-    const zb = document.getElementById('zoombar').getBoundingClientRect();
-    updateToast.textContent = UPDATE_HINT;
-    updateToast.style.right = 'auto';
-    updateToast.style.left = '8px';
-    updateToast.style.top = 'auto';
-    updateToast.style.bottom = 'auto';
-    updateToast.style.maxWidth = Math.max(180, Math.min(zb.width + 8, sr.width - 16)) + 'px';
-    const tw = updateToast.offsetWidth || 260;
-    let left = zb.right - sr.left - tw;
-    left = Math.max(8, Math.min(left, sr.width - tw - 8));
-    const barAtBottom = zb.top > sr.top + sr.height * 0.55;
-    updateToast.style.left = left + 'px';
-    if (barAtBottom) updateToast.style.bottom = (sr.bottom - zb.top + 6) + 'px';
-    else updateToast.style.top = (zb.bottom - sr.top + 6) + 'px';
-  }
-  function showUpdateToast() {
-    if (!updateToast) return;
-    updateToast.textContent = UPDATE_HINT;
-    updateToast.hidden = false;
-    placeUpdateToast();
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideUpdateToast, 4500);
-  }
-  if (updateBtn) {
-    updateBtn.addEventListener('click', ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      showUpdateToast();
-    });
-  }
-  if (updateToast) {
-    updateToast.addEventListener('click', ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      hideUpdateToast();
-    });
-  }
-  document.addEventListener('click', ev => {
-    if (!updateToast || updateToast.hidden) return;
-    if (updateBtn && updateBtn.contains(ev.target)) return;
-    if (updateToast.contains(ev.target)) return;
-    hideUpdateToast();
-  });
-
   // ---------- pan (drag) + pinch / ctrl-wheel zoom ----------
   const drag = { on: false, moved: false, id: null, x: 0, y: 0, cx: 0, cy: 0 };
   const pinch = { on: false, dist: 0, zoom: 4, midX: 0, midY: 0 };
@@ -1468,10 +1418,8 @@ async function main() {
     if (isMeeting(h.e.status)) {
       act = '开会中 · ' + esc(h.e.note || MEET_NOTE);
       extra = `<div class="n">${esc(MEET_TITLE)}</div>` + (h.e.updated ? `<div class="ph">最后活动 ${esc(h.e.updated)}</div>` : '');
-    } else if (h.e.stay) {
-      act = `<span class="stay-pill">留守</span> ${esc(AREA_NAME[areaOf(h.e)] || '')}在岗`;
     } else if (isResting(h.e.status)) {
-      act = `休息中 · 最近：${esc(h.e.note || '待命')}${h.e.updated ? ' · 最后活动 ' + esc(h.e.updated) : ''}`;
+      act = `超过 3 天未活动 · 最近：${esc(h.e.note || '待命')}${h.e.updated ? ' · 最后活动 ' + esc(h.e.updated) : ''}`;
       extra = h.act ? `<div class="n">${esc(h.act)}</div>` : '';
     }
     tip.innerHTML = `<b>${esc(h.e.name)}</b><span class="d">${esc(h.e.dept)}</span><br><span class="chip" style="background:${s.color}">${esc(s.label)}</span> <span class="act">${act}</span>${extra}`;
@@ -1483,8 +1431,8 @@ async function main() {
   // ---------- roster ----------
   const roster = document.getElementById('roster');
   roster.innerHTML = '';
-  const mk = (e, sprite, i) => { const s = statusOf(e.status); const li = document.createElement('li'); li.className = 'card' + (isMeeting(e.status) ? ' meet' : isResting(e.status) ? ' rest' : '') + (e.stay ? ' stay' : '');
-    li.innerHTML = `<i class="av" style="background-image:url(assets/chars/${sprite}.png)"></i><div><b>${esc(e.name)}</b>${e.stay ? '<span class="stay-pill">留守</span>' : ''}<span class="d">${esc(e.dept)}</span><div class="n">${esc(e.note)}</div></div><span class="chip" style="background:${s.color}">${esc(s.label)}</span>`; roster.appendChild(li); };
+  const mk = (e, sprite, i) => { const s = statusOf(e.status); const li = document.createElement('li'); li.className = 'card' + (isMeeting(e.status) ? ' meet' : isResting(e.status) ? ' rest' : '');
+    li.innerHTML = `<i class="av" style="background-image:url(assets/chars/${sprite}.png)"></i><div><b>${esc(e.name)}</b><span class="d">${esc(e.dept)}</span><div class="n">${esc(e.note)}</div></div><span class="chip" style="background:${s.color}">${esc(s.label)}</span>`; roster.appendChild(li); };
   const rosterItems = [{ e: { ...boss, name: 'Elvin', dept: 'CEO · 老板办公室', status: boss.status }, sprite: BOSS_SPRITE, area: 'boss' }]
     .concat(entries.map((e, i) => ({ e, sprite: e.sprite || CHAR_POOL[i % CHAR_POOL.length], area: areaOf(e) })));
   const used = new Set();
