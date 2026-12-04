@@ -25,8 +25,15 @@ const isMeeting = s => s === '开会中';
 const isAway = s => isResting(s) || isMeeting(s);
 const REST_ZONES = ['fun', 'dining', 'tea', 'lounge']; // 开会时休息的人不走进会议室
 const ZONE_CN = { meet: '会议室', fun: '娱乐区', dining: '餐厅', tea: '茶水间', lounge: '休息室' };
-const MEET_TITLE = '会议：怎样让每个部门更独立、更出色地完成工作、成长成独当一面';
-const MEET_TITLE_SHORT = '会议：部门成长';
+// 会议横幅以 status.json 的 meeting_title 为准（窄屏短横幅也用它）；下面两个只是兜底
+let MEET_TITLE = '会议：怎样让每个部门更独立、更出色地完成工作、成长成独当一面';
+let MEET_TITLE_SHORT = '会议：部门成长';
+function applyMeetingTitle(data) {
+  const s = data && typeof data.meeting_title === 'string' ? data.meeting_title.trim() : '';
+  if (!s) return;
+  MEET_TITLE = s;
+  MEET_TITLE_SHORT = s;
+}
 const MEET_NOTE = '部门成长会议';
 const MEET_MIN = 5;   // 历史下限；现在除阿印外所有闲置人员都进会议室
 const STAY_AREAS = ['film', 'mkt', 'rd', 'design', 'client', 'miya', 'cfin'];   // 每个办公区至少 1 人留守
@@ -815,17 +822,15 @@ function enforceStay(entries) {
   });
 }
 function enforceBusyFloor(entries) {
-  // 阿印：部门暂缓设立，不参加展示会议，也是唯一可保持休息中、在休息区走动的人。
-  // 其余闲置人员全部进会议室，不再四处走动。
+  // 新规则（CEO 2026-12-04）：会议室不一定要有人。只有 status.json 里真正开会的人才进会议室；
+  // 闲置人员保持休息中，可在休息区走动。不再把闲置人员自动推进会议室。
+  // 阿印：部门暂缓设立，不参加展示会议。
   entries.forEach(e => {
     if (isMeetingExcluded(e)) {
       if (isMeeting(e.status)) e.status = '休息中';
       e.note = '部门暂缓设立';
     }
   });
-  const idle = entries.filter(e => isResting(e.status) && !e.stay && !isMeetingExcluded(e))
-    .sort((a, b) => (parseUpdated(b.updated) - parseUpdated(a.updated)) || String(a.id).localeCompare(String(b.id)));
-  idle.forEach(e => { e.status = '开会中'; e.note = MEET_NOTE; });
 }
 
 // ---------- banner / 自动刷新 ----------
@@ -844,6 +849,7 @@ function scheduleRefresh(data) {
 // ======================================================================
 async function main() {
   const data = await loadData();
+  applyMeetingTitle(data);
   const entries = (data.departments || []).map((e, i) => ({ id: e.id || 'd' + i, name: e.name || '?', dept: e.dept || '', status: e.status || '在做', note: e.note || '', updated: e.updated || '', sprite: e.sprite, zone: e.zone, office: e.office, area: e.area, stay: !!e.stay }));
   enforceStay(entries);
   enforceBusyFloor(entries);
