@@ -1,10 +1,10 @@
 {
   "placeholder": false,
   "notice": "最后更新",
-  "updated": "14:36",
-  "updated_at": "2026-12-04T14:36:28+08:00",
+  "updated": "16:11",
+  "updated_at": "2026-12-04T16:11:45+08:00",
   "refresh_minutes": 0,
-  "meeting_title": "会议：课程销售漏斗方案",
+  "meeting_title": "目前没有会议",
   "boss": {
     "id": "elvin",
     "name": "Elvin",
@@ -12,7 +12,7 @@
     "status": "在做",
     "note": "审批中",
     "area": "boss",
-    "updated": "12-04 14:33"
+    "updated": "12-04 16:08"
   },
   "departments": [
     {
@@ -20,43 +20,43 @@
       "name": "Miya",
       "dept": "超级助理",
       "status": "在做",
-      "note": "漏斗方案汇总中",
+      "note": "宣传节奏建议已交",
       "area": "miya",
-      "updated": "12-04 14:31",
+      "updated": "12-04 16:06",
       "stay": true
     },
     {
       "id": "mobai",
       "name": "墨白",
       "dept": "短剧",
-      "status": "开会中",
-      "note": "拍法方案已交",
+      "status": "等待批准",
+      "note": "致敬片成片待确认",
       "area": "film",
-      "updated": "12-04 14:10"
+      "updated": "12-04 16:07"
     },
     {
       "id": "xiaoying",
       "name": "小影",
       "dept": "客户视频",
-      "status": "开会中",
-      "note": "部门成长会议",
+      "status": "休息中",
+      "note": "字幕成片已交付",
       "area": "film",
-      "updated": "12-04 14:20"
+      "updated": "12-04 14:38"
     },
     {
       "id": "xiaoxin",
       "name": "小欣",
       "dept": "剪辑",
-      "status": "在做",
-      "note": "短片字幕重做中",
+      "status": "等待批准",
+      "note": "短片剪辑待确认",
       "area": "film",
-      "updated": "12-04 14:26"
+      "updated": "12-04 16:03"
     },
     {
       "id": "aju",
       "name": "阿剧",
       "dept": "剧本",
-      "status": "开会中",
+      "status": "休息中",
       "note": "推广片大纲已交",
       "area": "film",
       "updated": "12-04 14:12"
@@ -68,15 +68,15 @@
       "status": "在做",
       "note": "办公室页面状态同步",
       "area": "film",
-      "updated": "12-04 14:35",
+      "updated": "12-04 16:11",
       "stay": true
     },
     {
       "id": "nora",
       "name": "Nora",
       "dept": "社媒",
-      "status": "开会中",
-      "note": "部门成长会议",
+      "status": "休息中",
+      "note": "日常社媒待命中",
       "area": "mkt",
       "updated": "12-04 12:14"
     },
@@ -84,7 +84,7 @@
       "id": "ace",
       "name": "阿策",
       "dept": "营销",
-      "status": "开会中",
+      "status": "等待批准",
       "note": "课程漏斗方案已交",
       "area": "mkt",
       "updated": "12-04 14:15"
@@ -152,8 +152,8 @@
       "id": "kefu",
       "name": "客服",
       "dept": "客服",
-      "status": "开会中",
-      "note": "部门成长会议",
+      "status": "休息中",
+      "note": "日常咨询待命中",
       "area": "client",
       "updated": "12-04 12:19"
     },
