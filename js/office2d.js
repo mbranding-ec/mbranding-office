@@ -13,6 +13,7 @@ const BOSS_SPRITE = 'Noble';
 const STATUS = {
   '在做':     { color: '#3fbf6f', glyph: '⌨', label: '工作中' },
   '工作中':   { color: '#3fbf6f', glyph: '⌨', label: '工作中' },
+  '空闲':     { color: '#3fbf6f', glyph: '○', label: '空闲' },
   '等待批准': { color: '#f2a93b', glyph: '!', label: '等待批准' },
   '开会中':   { color: '#8b6cc9', glyph: '会', label: '开会中' },
   '休息中':   { color: '#6b8aa0', glyph: 'Ⅱ', label: '超过 3 天未活动' },
@@ -21,10 +22,13 @@ const STATUS = {
 const statusOf = s => STATUS[s] || { color: '#7aa7ff', glyph: '·', label: s || '未知' };
 const isResting = s => s === '休息中' || s === '暂停';
 const isWorking = s => s === '在做' || s === '工作中';
+const isFree = s => s === '空闲';
 const isMeeting = s => s === '开会中';
 const isAway = s => isResting(s) || isMeeting(s);
-const REST_ZONES = ['fun', 'dining', 'tea', 'lounge']; // 开会时休息的人不走进会议室
-const ZONE_CN = { meet: '会议室', fun: '娱乐区', dining: '餐厅', tea: '茶水间', lounge: '休息室' };
+const isRoaming = s => isResting(s) || isFree(s);
+const REST_ZONES = ['fun', 'dining', 'tea', 'lounge'];
+const ROAM_ZONES = ['shared', 'fun', 'dining', 'tea', 'lounge']; // 空闲的人可去共享区 / 娱乐区 / 餐厅 / 茶水间 / 休息室
+const ZONE_CN = { meet: '会议室', fun: '娱乐区', dining: '餐厅', tea: '茶水间', lounge: '休息室', shared: '共享协作区' };
 // 会议横幅以 status.json 的 meeting_title 为准（窄屏短横幅也用它）；下面两个只是兜底
 let MEET_TITLE = '会议：怎样让每个部门更独立、更出色地完成工作、成长成独当一面';
 let MEET_TITLE_SHORT = '会议：部门成长';
@@ -405,6 +409,12 @@ function furnish(M, entries) {
     });
     plant(S.x0, S.y0); plant(S.x1, S.y0);
     M.signs.push({ name: '共享协作区', x: S.x0 * T + 4, y: S.y1 * T - 8, color: '#a39a8a' });
+    poi(40, 18, 'up', 'shared', '在共享协作区坐坐');
+    poi(41, 18, 'up', 'shared', '在共享协作区聊天');
+    poi(53, 18, 'up', 'shared', '在共享协作区坐坐');
+    poi(54, 18, 'up', 'shared', '在共享协作区休息');
+    poi(45, 20, 'left', 'shared', '在共享协作区走走');
+    poi(58, 20, 'left', 'shared', '在共享协作区走走');
   }
 
   // 独立办公室：Miya / C
@@ -650,7 +660,7 @@ class Agent {
     const st = entry.status;
     if (st === '等待批准') { this.timer = rand(0.3, 2.5); this.activity = '在工位'; }
     else if (isMeeting(st)) { this.timer = 1e9; this.activity = MEET_NOTE; this.state = 'meet'; }
-    else if (isResting(st)) { this.timer = 0.12 + (idx % 10) * 0.1; this.activity = '准备去休息'; }
+    else if (isRoaming(st)) { this.timer = 0.12 + (idx % 10) * 0.1; this.activity = isFree(st) ? '准备去转转' : '准备去休息'; }
   }
   sitInMeeting(i) {
     const seats = this.M.meetSeats || [];
@@ -698,10 +708,10 @@ class Agent {
       this.timer = 1e9;
       return;
     }
-    if (isResting(st)) {
-      if ((this.state === 'sit' || this.state === 'idle') && this.timer <= 0) this.goRest();
+    if (isRoaming(st)) {
+      if ((this.state === 'sit' || this.state === 'idle') && this.timer <= 0) this.goRoam();
     }
-    // 工作中：留在工位，不走开
+    // 真正在做：留在自己的工位，不走开
   }
   occupiedTiles() {
     const set = new Set();
@@ -712,14 +722,17 @@ class Agent {
     });
     return set;
   }
-  pickRestPoi() {
+  roamZones() { return isFree(this.e.status) ? ROAM_ZONES : REST_ZONES; }
+  zoneBounds(z) { return z === 'shared' ? SHARED : this.M.rooms[z]; }
+  pickRoamPoi() {
     const taken = this.occupiedTiles();
     const last = this.poi && this.poi.zone;
+    const zones = this.roamZones();
     const order = [];
     if (this.preferZone) order.push(this.preferZone);
-    REST_ZONES.forEach(z => { if (!order.includes(z) && z !== last) order.push(z); });
+    zones.forEach(z => { if (!order.includes(z) && z !== last) order.push(z); });
     if (last && !order.includes(last)) order.push(last);
-    const others = (this.M.agents || []).filter(a => a !== this && isResting(a.e.status));
+    const others = (this.M.agents || []).filter(a => a !== this && isRoaming(a.e.status));
     const score = p => {
       let d = 99;
       others.forEach(a => { d = Math.min(d, Math.abs(a.tx - p.x) + Math.abs(a.ty - p.y)); });
@@ -733,23 +746,25 @@ class Agent {
       }
     }
     for (const z of order) {
-      const r = this.M.rooms[z]; if (!r) continue;
+      const r = this.zoneBounds(z); if (!r) continue;
       const cells = [];
       for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
-        if (this.M.blocked[y][x] || taken.has(x + ',' + y)) continue;
-        cells.push({ x, y, face: pick(['up', 'down', 'left', 'right']), zone: z, label: '在' + ZONE_CN[z] + '走走', busy: null, ephemeral: true });
+        if (!this.M.blocked[y] || this.M.blocked[y][x] || taken.has(x + ',' + y)) continue;
+        cells.push({ x, y, face: pick(['up', 'down', 'left', 'right']), zone: z, label: '在' + (ZONE_CN[z] || z) + '走走', busy: null, ephemeral: true });
       }
       if (cells.length) { cells.sort((a, b) => score(b) - score(a)); return cells[Math.floor(cells.length * 0.3)]; }
     }
     return null;
   }
-  goRest() {
+  goRoam() {
     if (this.poi && !this.poi.ephemeral) this.poi.busy = null;
-    const p = this.pickRestPoi();
+    const p = this.pickRoamPoi();
     if (!p) { this.timer = rand(2, 4); return; }
     if (!p.ephemeral) p.busy = this;
     this.poi = p;
-    this.preferZone = REST_ZONES[(REST_ZONES.indexOf(p.zone) + 1 + (this.idx % 2)) % REST_ZONES.length];
+    const zones = this.roamZones();
+    const i = zones.indexOf(p.zone);
+    this.preferZone = zones[(Math.max(0, i) + 1 + (this.idx % 2)) % zones.length];
     this.activity = '前往' + (ZONE_CN[p.zone] || p.zone);
     this.goTo(p.x, p.y, ok => {
       if (!ok) {
@@ -808,15 +823,30 @@ function isStale(e, now) {
   if (!t) return false;
   return (now - t) > STALE_MS;
 }
-// CEO 2026-12-04：默认绿灯；等待批准 / 开会中保留原色；仅 last_active 距今超过 3 天才灰色。不再留守。
+// 根据备注判断是否「真的在做」：已交/已交付/待命/待选/待确认/待补/暂缓 → 空闲可走动；否则「在做」留在工位。
+const DONE_NOTE = /已交|已交付|已入账|待命|待选|待确认|待补|暂缓/;
+function inferWorking(e) {
+  if (!e) return false;
+  if (typeof e.working === 'boolean') return e.working;
+  const st = e.status || '';
+  const note = String(e.note || '');
+  if (st === '等待批准' || isMeeting(st) || isResting(st)) return false;
+  if (DONE_NOTE.test(note)) return false;
+  return st === '在做' || st === '工作中';
+}
+// CEO 2026-12-04：默认绿灯；没做东西的标空闲可走动，仍为绿色；真的在做的留在工位。
+// 等待批准 / 开会中保留原色；仅 last_active 距今超过 3 天才灰色。不再留守。
 function applyActivityStatus(entries, boss) {
   const now = Date.now();
   const apply = e => {
     if (!e) return;
     e.stay = false;
+    const wrk = inferWorking(e);
+    e.working = wrk;
     if (e.status === '等待批准' || isMeeting(e.status)) return;
-    if (isStale(e, now)) e.status = '休息中';
-    else if (isResting(e.status) || !e.status) e.status = '在做';
+    if (isStale(e, now)) { e.status = '休息中'; e.working = false; }
+    else if (wrk) e.status = '在做';
+    else e.status = '空闲';
   };
   (entries || []).forEach(apply);
   apply(boss);
@@ -857,7 +887,7 @@ function scheduleRefresh(data) {
 async function main() {
   const data = await loadData();
   applyMeetingTitle(data);
-  const entries = (data.departments || []).map((e, i) => ({ id: e.id || 'd' + i, name: e.name || '?', dept: e.dept || '', status: e.status || '在做', note: e.note || '', updated: e.updated || '', last_active: e.last_active || '', sprite: e.sprite, zone: e.zone, office: e.office, area: e.area, stay: false }));
+  const entries = (data.departments || []).map((e, i) => ({ id: e.id || 'd' + i, name: e.name || '?', dept: e.dept || '', status: e.status || '在做', note: e.note || '', updated: e.updated || '', last_active: e.last_active || '', working: e.working, sprite: e.sprite, zone: e.zone, office: e.office, area: e.area, stay: false }));
   const boss = Object.assign({}, data.boss || { name: 'Elvin', dept: 'CEO', status: '在做', note: '' });
   applyActivityStatus(entries, boss);
   enforceBusyFloor(entries);
@@ -899,8 +929,19 @@ async function main() {
   entries.forEach((e, i) => agents.push(new Agent(M, e, i, M.desks[i])));
   M.agents = agents;
   agents.filter(a => isMeeting(a.e.status)).forEach((a, i) => a.sitInMeeting(i));
-  const resters = agents.filter(a => isResting(a.e.status));
-  resters.forEach((a, i) => { a.preferZone = REST_ZONES[i % REST_ZONES.length]; a.timer = 0.08 + (i % 10) * 0.1; });
+  const roamers = agents.filter(a => isRoaming(a.e.status));
+  roamers.forEach((a, i) => {
+    a.preferZone = a.roamZones()[i % a.roamZones().length];
+    const p = a.pickRoamPoi();
+    if (!p) { a.timer = 0.08 + (i % 10) * 0.1; return; }
+    if (!p.ephemeral) p.busy = a;
+    a.poi = p;
+    a.tx = p.x; a.ty = p.y; a.x = p.x * T; a.y = p.y * T;
+    a.dir = p.face || 'down'; a.state = 'idle'; a.path = null;
+    a.activity = p.label; a.timer = 2 + (i % 5) * 0.8;
+    const zs = a.roamZones(); const zi = zs.indexOf(p.zone);
+    a.preferZone = zs[(Math.max(0, zi) + 1 + (a.idx % 2)) % zs.length];
+  });
   M.agentAtDesk = i => agents.some(a => a.idx === i && a.seated());
   const elvin = { e: { ...boss, name: boss.name || 'Elvin' }, x: M.bossSeat.x * T, y: M.bossSeat.y * T + 4, dir: 'down', t: 4,
     draw(ctx) { const im = IMG['ch_' + BOSS_SPRITE]; if (im) ctx.drawImage(im, DIRS[this.dir] * 16, 0, 16, 16, this.x, this.y, CHAR, CHAR); },
